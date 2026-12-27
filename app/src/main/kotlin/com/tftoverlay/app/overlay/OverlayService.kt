@@ -25,9 +25,11 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.tftoverlay.app.MainActivity
 import com.tftoverlay.app.R
+import com.tftoverlay.app.ui.overlay.DismissZoneContent
 import com.tftoverlay.app.ui.overlay.FloatingBubbleContent
 import com.tftoverlay.app.ui.overlay.OverlayPanelContent
 import com.tftoverlay.app.ui.theme.TFTOverlayTheme
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,6 +80,7 @@ class OverlayService : Service() {
 
   private lateinit var windowManager: WindowManager
   private var overlayView: ComposeView? = null
+  private var dismissZoneView: ComposeView? = null
   private var layoutParams: WindowManager.LayoutParams? = null
   private var lifecycleOwner: OverlayLifecycleOwner? = null
   private var captureManager: ScreenCaptureManager? = null
@@ -103,6 +106,12 @@ class OverlayService : Service() {
     serviceScope.launch {
       OverlayStateStore.isExpanded.collect { expanded ->
         updateWindowMode(expanded)
+      }
+    }
+
+    serviceScope.launch {
+      OverlayStateStore.isDraggingBubble.collect { dragging ->
+        updateDismissZoneVisibility(dragging)
       }
     }
   }
@@ -234,6 +243,8 @@ class OverlayService : Service() {
               customIconPath = customIconPath,
               customIconVersion = customIconVersion,
               onTap = { OverlayStateStore.setExpanded(true) },
+              onDragStart = { OverlayStateStore.setDraggingBubble(true) },
+              onDragEnd = { handleBubbleDragEnd() },
               onDragBy = { dx, dy -> moveOverlayBy(dx, dy, isPanel = false) }
             )
           } else {
@@ -289,17 +300,96 @@ class OverlayService : Service() {
     }
   }
 
+  private fun getScreenDimensions(): Pair<Int, Int> {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val bounds = windowManager.currentWindowMetrics.bounds
+      bounds.width() to bounds.height()
+    } else {
+      val dm = android.util.DisplayMetrics()
+      @Suppress("DEPRECATION")
+      windowManager.defaultDisplay.getRealMetrics(dm)
+      dm.widthPixels to dm.heightPixels
+    }
+  }
+
+  private fun updateDismissZoneVisibility(show: Boolean) {
+    if (show) {
+      if (dismissZoneView != null) return
+      val owner = lifecycleOwner ?: return
+      val density = resources.displayMetrics.density
+      val dismissParams = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+          WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        PixelFormat.TRANSLUCENT
+      ).apply {
+        gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        y = (42 * density).toInt()
+      }
+
+      val view = ComposeView(this).apply {
+        setViewTreeLifecycleOwner(owner)
+        setViewTreeViewModelStoreOwner(owner)
+        setViewTreeSavedStateRegistryOwner(owner)
+        setContent {
+          TFTOverlayTheme {
+            val hovering by OverlayStateStore.isHoveringDismiss.collectAsState()
+            DismissZoneContent(isHovering = hovering)
+          }
+        }
+      }
+      dismissZoneView = view
+      try {
+        windowManager.addView(view, dismissParams)
+      } catch (_: Exception) {
+        dismissZoneView = null
+      }
+    } else {
+      dismissZoneView?.let { v ->
+        try {
+          windowManager.removeView(v)
+        } catch (_: Exception) {
+        }
+      }
+      dismissZoneView = null
+    }
+  }
+
+  private fun handleBubbleDragEnd() {
+    val shouldClose = OverlayStateStore.isHoveringDismiss.value
+    OverlayStateStore.setDraggingBubble(false)
+    if (shouldClose) {
+      stopSelf()
+    }
+  }
+
   private fun moveOverlayBy(dx: Float, dy: Float, isPanel: Boolean) {
     val view = overlayView ?: return
     val params = layoutParams ?: return
+    val (screenW, screenH) = getScreenDimensions()
+    val density = resources.displayMetrics.density
+
     params.x += dx.toInt()
     params.y += dy.toInt()
     if (isPanel) {
       panelX = params.x
       panelY = params.y
     } else {
+      val bubblePx = (52 * density).toInt()
+      params.x = params.x.coerceIn(0, (screenW - bubblePx).coerceAtLeast(0))
+      params.y = params.y.coerceIn(0, (screenH - bubblePx).coerceAtLeast(0))
       bubbleX = params.x
       bubbleY = params.y
+
+      // 하단 중앙 닫기(X) 영역 진입 여부 판정
+      val centerX = bubbleX + bubblePx / 2
+      val centerY = bubbleY + bubblePx / 2
+      val overDismiss = abs(centerX - screenW / 2) < (96 * density) &&
+        centerY > screenH - (168 * density)
+      OverlayStateStore.setHoveringDismiss(overDismiss)
     }
     try {
       windowManager.updateViewLayout(view, params)
@@ -313,6 +403,13 @@ class OverlayService : Service() {
     OverlayStateStore.setHasMediaProjection(false)
     captureManager?.stop()
     captureManager = null
+    dismissZoneView?.let { v ->
+      try {
+        windowManager.removeView(v)
+      } catch (_: Exception) {
+      }
+    }
+    dismissZoneView = null
     overlayView?.let { view ->
       try {
         windowManager.removeView(view)

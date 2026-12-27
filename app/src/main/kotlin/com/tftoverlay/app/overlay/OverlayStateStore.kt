@@ -51,6 +51,23 @@ object OverlayStateStore {
   private val _deckDataVersion = MutableStateFlow(0)
   val deckDataVersion: StateFlow<Int> = _deckDataVersion.asStateFlow()
 
+  // 패널 접었다 다시 열어도 유지되는 세션 UI 상태
+  private val _selectedTab = MutableStateFlow(0)
+  val selectedTab: StateFlow<Int> = _selectedTab.asStateFlow()
+
+  private val _expandedDeckId = MutableStateFlow<String?>(null)
+  val expandedDeckId: StateFlow<String?> = _expandedDeckId.asStateFlow()
+
+  private val _selectedLevelByDeck = MutableStateFlow<Map<String, Int>>(emptyMap())
+  val selectedLevelByDeck: StateFlow<Map<String, Int>> = _selectedLevelByDeck.asStateFlow()
+
+  // 플로팅 아이콘 드래그 시 하단 닫기(X) 영역 상태
+  private val _isDraggingBubble = MutableStateFlow(false)
+  val isDraggingBubble: StateFlow<Boolean> = _isDraggingBubble.asStateFlow()
+
+  private val _isHoveringDismiss = MutableStateFlow(false)
+  val isHoveringDismiss: StateFlow<Boolean> = _isHoveringDismiss.asStateFlow()
+
   fun initFromPrefs(context: Context) {
     TftRepository.loadBundledAssetsIfNeeded(context)
     TftRepository.loadCachedRemoteMeta(context)
@@ -67,7 +84,30 @@ object OverlayStateStore {
     _isOverlayRunning.value = running
     if (!running) {
       _isExpanded.value = false
+      _isDraggingBubble.value = false
+      _isHoveringDismiss.value = false
     }
+  }
+
+  fun setSelectedTab(tabIndex: Int) {
+    _selectedTab.value = tabIndex
+  }
+
+  fun setExpandedDeckId(deckId: String?) {
+    _expandedDeckId.value = deckId
+  }
+
+  fun setSelectedLevelForDeck(deckId: String, level: Int) {
+    _selectedLevelByDeck.update { it + (deckId to level) }
+  }
+
+  fun setDraggingBubble(dragging: Boolean) {
+    _isDraggingBubble.value = dragging
+    if (!dragging) _isHoveringDismiss.value = false
+  }
+
+  fun setHoveringDismiss(hovering: Boolean) {
+    _isHoveringDismiss.value = hovering
   }
 
   fun setExpanded(expanded: Boolean) {

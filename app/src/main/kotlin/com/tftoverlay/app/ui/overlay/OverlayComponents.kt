@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +51,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -153,6 +155,8 @@ fun FloatingBubbleContent(
   customIconPath: String? = null,
   customIconVersion: Long = 0L,
   onTap: () -> Unit,
+  onDragStart: () -> Unit = {},
+  onDragEnd: () -> Unit = {},
   onDragBy: (Float, Float) -> Unit
 ) {
   val context = LocalContext.current
@@ -162,7 +166,11 @@ fun FloatingBubbleContent(
     verticalAlignment = Alignment.CenterVertically,
     modifier = Modifier
       .pointerInput(Unit) {
-        detectDragGestures { change, dragAmount ->
+        detectDragGestures(
+          onDragStart = { onDragStart() },
+          onDragEnd = { onDragEnd() },
+          onDragCancel = { onDragEnd() }
+        ) { change, dragAmount ->
           change.consume()
           onDragBy(dragAmount.x, dragAmount.y)
         }
@@ -265,7 +273,47 @@ fun FloatingBubbleContent(
 }
 
 /**
- * 플로팅 오버레이 확장 패널 (드래그 헤더 + 4개 탭 + 챔피언 상세 모달).
+ * 플로팅 오버레이 아이콘을 드래그할 때 화면 하단 중앙에 나타나는 원형 닫기(X) 영역.
+ */
+@Composable
+fun DismissZoneContent(isHovering: Boolean) {
+  val bg = if (isHovering) DangerRed.copy(alpha = 0.92f) else Color(0xDD111827)
+  val border = if (isHovering) Color.White else DangerRed.copy(alpha = 0.85f)
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    modifier = Modifier.padding(8.dp)
+  ) {
+    Box(
+      modifier = Modifier
+        .size(if (isHovering) 64.dp else 54.dp)
+        .clip(CircleShape)
+        .background(bg)
+        .border(2.dp, border, CircleShape),
+      contentAlignment = Alignment.Center
+    ) {
+      Icon(
+        imageVector = Icons.Default.Close,
+        contentDescription = "오버레이 닫기",
+        tint = Color.White,
+        modifier = Modifier.size(if (isHovering) 30.dp else 24.dp)
+      )
+    }
+    Spacer(modifier = Modifier.height(4.dp))
+    Text(
+      text = if (isHovering) "놓으면 닫기" else "여기로 끌어 닫기",
+      color = if (isHovering) Color.White else TextPrimary,
+      fontSize = 10.sp,
+      fontWeight = FontWeight.Bold,
+      modifier = Modifier
+        .clip(RoundedCornerShape(6.dp))
+        .background(Color.Black.copy(alpha = 0.72f))
+        .padding(horizontal = 8.dp, vertical = 2.dp)
+    )
+  }
+}
+
+/**
+ * 플로팅 오버레이 확장 패널 (드래그 헤더 + 5개 탭 + 챔피언 상세 모달).
  */
 @Composable
 fun OverlayPanelContent(
@@ -283,7 +331,7 @@ fun OverlayPanelContent(
   onDragBy: ((Float, Float) -> Unit)? = null,
   embeddedMode: Boolean = false
 ) {
-  var selectedTab by remember { mutableIntStateOf(0) }
+  val selectedTab by com.tftoverlay.app.overlay.OverlayStateStore.selectedTab.collectAsState()
   var inspectedChampion by remember { mutableStateOf<ChampionInfo?>(null) }
   val tabs = listOf("추천 덱", "아이템", "증강", "확률표", "스캔")
 
@@ -392,7 +440,7 @@ fun OverlayPanelContent(
                 .weight(1f)
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (active) HextechGold else HextechSurfaceElevated.copy(alpha = 0.65f))
-                .clickable { selectedTab = idx }
+                .clickable { com.tftoverlay.app.overlay.OverlayStateStore.setSelectedTab(idx) }
                 .padding(vertical = 6.dp),
               contentAlignment = Alignment.Center
             ) {
@@ -455,7 +503,7 @@ private fun DecksTab(
   var query by remember { mutableStateOf("") }
   var selectedTier by remember { mutableStateOf<DeckTier?>(null) }
   val deckVersion by com.tftoverlay.app.overlay.OverlayStateStore.deckDataVersion.collectAsState()
-  var expandedDeckId by remember(deckVersion) { mutableStateOf<String?>(null) }
+  val expandedDeckId by com.tftoverlay.app.overlay.OverlayStateStore.expandedDeckId.collectAsState()
 
   val filteredDecks = remember(query, selectedTier, pinnedDeckId, deckVersion) {
     TftRepository.decks
@@ -471,6 +519,17 @@ private fun DecksTab(
         matchesTier && matchesQuery
       }
       .sortedByDescending { it.id == pinnedDeckId }
+  }
+
+  val listState = rememberLazyListState()
+  LaunchedEffect(Unit) {
+    val targetId = expandedDeckId
+    if (targetId != null) {
+      val idx = filteredDecks.indexOfFirst { it.id == targetId }
+      if (idx >= 0) {
+        listState.scrollToItem(idx)
+      }
+    }
   }
 
   Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
@@ -498,7 +557,7 @@ private fun DecksTab(
         Spacer(modifier = Modifier.width(6.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
           if (query.isEmpty()) {
-            Text("덱·챔피언·초성 검색 (예: ㅋㅇㄴ)", fontSize = 11.sp, color = TextMuted)
+            Text("초성 검색 (예: ㅋㅇㄴ)", fontSize = 11.sp, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
           }
           BasicTextField(
             value = query,
@@ -532,6 +591,7 @@ private fun DecksTab(
     Spacer(modifier = Modifier.height(6.dp))
 
     LazyColumn(
+      state = listState,
       modifier = Modifier.fillMaxSize(),
       verticalArrangement = Arrangement.spacedBy(8.dp),
       contentPadding = PaddingValues(bottom = 12.dp)
@@ -543,7 +603,7 @@ private fun DecksTab(
           deck = deck,
           isPinned = isPinned,
           isExpanded = isOpen,
-          onClick = { expandedDeckId = if (isOpen) null else deck.id },
+          onClick = { com.tftoverlay.app.overlay.OverlayStateStore.setExpandedDeckId(if (isOpen) null else deck.id) },
           onTogglePin = { onTogglePin(deck.id) },
           onChampionClick = onChampionClick
         )
@@ -564,7 +624,8 @@ private fun DeckCardItem(
 ) {
   val context = LocalContext.current
   val availableLevels = remember(deck.id) { deck.levelLineups.keys.sorted() }
-  var selectedLevel by remember(deck.id) { mutableIntStateOf(availableLevels.firstOrNull() ?: 5) }
+  val levelMap by com.tftoverlay.app.overlay.OverlayStateStore.selectedLevelByDeck.collectAsState()
+  val selectedLevel = levelMap[deck.id] ?: (availableLevels.firstOrNull() ?: 5)
   val levelUnits = deck.levelLineups[selectedLevel] ?: deck.finalUnits
   val unlockableChamps = remember(deck.id) { TftRepository.unlockableChampionsInDeck(deck) }
 
@@ -669,7 +730,7 @@ private fun DeckCardItem(
           Column(
             modifier = Modifier
               .weight(1f)
-              .clickable { selectedLevel = lv }
+              .clickable { com.tftoverlay.app.overlay.OverlayStateStore.setSelectedLevelForDeck(deck.id, lv) }
               .padding(top = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally
           ) {
