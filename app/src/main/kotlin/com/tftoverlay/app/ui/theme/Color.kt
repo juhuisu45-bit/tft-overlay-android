@@ -19,6 +19,7 @@ val TextMuted = Color(0xFF64748B)
 val TierSColor = Color(0xFFFFB020)
 val TierAColor = Color(0xFFA855F7)
 val TierBColor = Color(0xFF3B82F6)
+val TierCColor = Color(0xFF64748B)
 
 val Cost1Color = Color(0xFF9CA3AF)
 val Cost2Color = Color(0xFF22C55E)

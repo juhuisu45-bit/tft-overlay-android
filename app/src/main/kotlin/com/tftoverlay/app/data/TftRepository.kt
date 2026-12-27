@@ -1301,10 +1301,32 @@ object TftRepository {
     get() = if (remoteDecksOverride.isNotEmpty()) remoteDecksOverride else builtInDecks
 
   private const val REMOTE_META_CACHE_FILE = "meta_decks_cache.json"
+  private const val BUNDLED_ASSETS_FILE = "season19_meta.json"
+
+  @Volatile
+  private var bundledLoaded = false
 
   fun clearRemoteOverrides() {
     remoteDecksOverride = emptyList()
     remoteChampionsOverride = emptyMap()
+    bundledLoaded = false
+  }
+
+  /**
+   * APK에 내장된 롤체지지 시즌 19 전체 41개 덱 + 89명 챔피언 번들을 최초 1회 로드.
+   */
+  fun loadBundledAssetsIfNeeded(context: Context) {
+    if (bundledLoaded && remoteDecksOverride.isNotEmpty()) return
+    try {
+      val raw = context.applicationContext.assets.open(BUNDLED_ASSETS_FILE)
+        .bufferedReader()
+        .use { it.readText() }
+      val parsed = applyRemoteMetaBundle(raw)
+      if (parsed.isNotEmpty()) {
+        bundledLoaded = true
+      }
+    } catch (_: Exception) {
+    }
   }
 
   /**
@@ -1364,7 +1386,8 @@ object TftRepository {
       val tier = when (dto.tier.uppercase()) {
         "S" -> DeckTier.S
         "A" -> DeckTier.A
-        else -> DeckTier.B
+        "B" -> DeckTier.B
+        else -> DeckTier.C
       }
       val finalList = dto.finalUnits.map {
         DeckUnit(it.championId, it.row, it.col, it.isCarry, it.targetStars, it.itemIds)

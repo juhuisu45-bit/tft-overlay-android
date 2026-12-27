@@ -105,6 +105,7 @@ import com.tftoverlay.app.ui.theme.TextPrimary
 import com.tftoverlay.app.ui.theme.TextSecondary
 import com.tftoverlay.app.ui.theme.TierAColor
 import com.tftoverlay.app.ui.theme.TierBColor
+import com.tftoverlay.app.ui.theme.TierCColor
 import com.tftoverlay.app.ui.theme.TierSColor
 import com.tftoverlay.app.ui.theme.costColor
 
@@ -509,19 +510,19 @@ private fun DecksTab(
           )
         }
       }
-      listOf(null to "전체", DeckTier.S to "S", DeckTier.A to "A").forEach { (tier, label) ->
+      listOf(null to "전체", DeckTier.S to "S", DeckTier.A to "A", DeckTier.B to "B", DeckTier.C to "C").forEach { (tier, label) ->
         val active = selectedTier == tier
         Box(
           modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(7.dp))
             .background(if (active) HextechGold else HextechSurfaceElevated)
             .clickable { selectedTier = tier }
-            .padding(horizontal = 8.dp, vertical = 9.dp)
+            .padding(horizontal = 6.dp, vertical = 9.dp)
         ) {
           Text(
             text = label,
             color = if (active) HextechBg else TextSecondary,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold
           )
         }
@@ -1799,6 +1800,7 @@ fun TierBadge(tier: DeckTier) {
     DeckTier.S -> TierSColor
     DeckTier.A -> TierAColor
     DeckTier.B -> TierBColor
+    DeckTier.C -> TierCColor
   }
   Box(
     modifier = Modifier

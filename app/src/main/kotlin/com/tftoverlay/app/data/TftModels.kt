@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
 enum class DeckTier(val label: String) {
   S("S"),
   A("A"),
-  B("B")
+  B("B"),
+  C("C")
 }
 
 enum class AugmentGrade(val label: String, val colorHex: Long) {

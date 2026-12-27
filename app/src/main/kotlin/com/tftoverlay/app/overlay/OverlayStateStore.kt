@@ -52,6 +52,7 @@ object OverlayStateStore {
   val deckDataVersion: StateFlow<Int> = _deckDataVersion.asStateFlow()
 
   fun initFromPrefs(context: Context) {
+    TftRepository.loadBundledAssetsIfNeeded(context)
     TftRepository.loadCachedRemoteMeta(context)
     _autoSyncConfig.value = LocalPrefsStore.loadAutoSyncConfig(context)
     val savedIcon = LocalPrefsStore.loadCustomIconPath(context)

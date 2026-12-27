@@ -126,4 +126,25 @@ class TftRepositoryTest {
       AppUpdateManager.extractGithubRepo("https://raw.githubusercontent.com/juhuisu45-bit/tft-overlay-android/main/meta/meta_decks.json")
     )
   }
+
+  @Test
+  fun bundledSeason19Assets_hasAll41DecksAndValidReferences() {
+    val assetFile = java.io.File("src/main/assets/season19_meta.json")
+    assertTrue("season19_meta.json should exist", assetFile.exists())
+    try {
+      val parsed = TftRepository.applyRemoteMetaBundle(assetFile.readText())
+      assertEquals(41, parsed.size)
+      parsed.forEach { deck ->
+        assertEquals(listOf(5, 6, 7, 8, 9, 10), deck.levelLineups.keys.sorted())
+        (deck.finalUnits + deck.levelLineups.values.flatten()).forEach { u ->
+          assertNotNull("Missing champ ${u.championId} in ${deck.name}", TftRepository.findChampion(u.championId))
+          u.itemIds.forEach { itId ->
+            assertNotNull("Missing item $itId in ${deck.name}", TftRepository.findCompletedItem(itId))
+          }
+        }
+      }
+    } finally {
+      TftRepository.clearRemoteOverrides()
+    }
+  }
 }
