@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DragIndicator
@@ -736,6 +737,11 @@ private fun DeckCardItem(
 
       Spacer(modifier = Modifier.height(7.dp))
 
+      // 추천 증강체 + 조합 핵심 재료 개수 + 2열 아이템 조합표 (롤체지지 모바일 스타일)
+      DeckAugmentsAndItemsSection(deck = deck)
+
+      Spacer(modifier = Modifier.height(6.dp))
+
       FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -754,19 +760,239 @@ private fun DeckCardItem(
         }
       }
 
-      Spacer(modifier = Modifier.height(5.dp))
-      Text(
-        text = "추천 증강: ${deck.recommendedAugments.joinToString(", ")}",
-        color = HextechGoldBright,
-        fontSize = 10.sp
-      )
-      Spacer(modifier = Modifier.height(3.dp))
+      Spacer(modifier = Modifier.height(4.dp))
       Text(
         text = "운영 팁: ${deck.guideTips}",
         color = TextSecondary,
         fontSize = 10.sp,
         lineHeight = 14.sp
       )
+    }
+  }
+}
+
+/**
+ * 해금 조건 바로 아래에 표시되는 롤체지지 스타일 섹션:
+ * 1) 추천 증강체 카드 타일 (클릭 시 효과/팁 즉시 확인)
+ * 2) 해당 덱에 필요한 재료 아이템별 개수 배지 (초밥집 우선순위)
+ * 3) 해당 덱에 들어가는 완성 아이템 2열 조합표 ([완성템] [이름] [재료1]+[재료2])
+ */
+@Composable
+private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
+  var selectedAugmentTip by remember(deck.id) { mutableStateOf<String?>(null) }
+
+  // 덱 전체 아이템에서 필요한 완성템 목록 & 재료별 개수 자동 집계
+  val allDeckItemIds = remember(deck.id, deck.finalUnits) {
+    deck.finalUnits.flatMap { it.itemIds }
+  }
+  val uniqueCompletedItems = remember(allDeckItemIds) {
+    allDeckItemIds
+      .distinct()
+      .mapNotNull { TftRepository.findCompletedItem(it) }
+  }
+  val componentCounts = remember(allDeckItemIds) {
+    val counts = linkedMapOf<String, Int>()
+    allDeckItemIds.forEach { itemId ->
+      val item = TftRepository.findCompletedItem(itemId) ?: return@forEach
+      counts[item.comp1Id] = (counts[item.comp1Id] ?: 0) + 1
+      counts[item.comp2Id] = (counts[item.comp2Id] ?: 0) + 1
+    }
+    counts.entries
+      .sortedByDescending { it.value }
+      .mapNotNull { (compId, cnt) ->
+        TftRepository.findComponent(compId)?.let { it to cnt }
+      }
+  }
+
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(8.dp))
+      .background(Color(0xFF171B24))
+      .border(1.dp, HextechBorder, RoundedCornerShape(8.dp))
+      .padding(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp)
+  ) {
+    // 1. 추천 증강체
+    if (deck.recommendedAugments.isNotEmpty()) {
+      Text(
+        text = "추천 증강체",
+        color = TextSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold
+      )
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(deck.recommendedAugments) { augName ->
+          val matched = TftRepository.augments.find {
+            it.name.contains(augName) || augName.contains(it.name.substringBefore(" "))
+          }
+          val accentCol = matched?.let { Color(it.grade.colorHex) } ?: HextechGold
+          Column(
+            modifier = Modifier
+              .width(64.dp)
+              .clip(RoundedCornerShape(7.dp))
+              .background(Color(0xFF1F2533))
+              .border(1.dp, accentCol.copy(alpha = 0.7f), RoundedCornerShape(7.dp))
+              .clickable {
+                selectedAugmentTip = if (matched != null) {
+                  "${matched.name} (${matched.grade.label} · ${matched.tier.label}티어 · ${matched.avgPlace}위): ${matched.description}"
+                } else {
+                  "$augName: 이 덱의 핵심 시너지/템포와 잘 맞는 추천 증강체입니다."
+                }
+              }
+              .padding(vertical = 6.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+          ) {
+            Box(
+              modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(accentCol.copy(alpha = 0.18f))
+                .border(1.dp, accentCol, RoundedCornerShape(6.dp)),
+              contentAlignment = Alignment.Center
+            ) {
+              Icon(
+                imageVector = Icons.Default.AutoAwesome,
+                contentDescription = augName,
+                tint = accentCol,
+                modifier = Modifier.size(16.dp)
+              )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text = augName,
+              color = TextPrimary,
+              fontSize = 9.sp,
+              lineHeight = 11.sp,
+              fontWeight = FontWeight.SemiBold,
+              textAlign = TextAlign.Center,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis
+            )
+          }
+        }
+      }
+      if (selectedAugmentTip != null) {
+        Text(
+          text = selectedAugmentTip.orEmpty(),
+          color = HextechGoldBright,
+          fontSize = 9.sp,
+          lineHeight = 13.sp,
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(HextechBg.copy(alpha = 0.8f))
+            .padding(6.dp)
+        )
+      }
+    }
+
+    if (uniqueCompletedItems.isNotEmpty()) {
+      HorizontalDivider(color = HextechBorder.copy(alpha = 0.7f), thickness = 1.dp)
+
+      // 2. 초밥집 핵심 재료 아이템 개수 배지 줄
+      if (componentCounts.isNotEmpty()) {
+        LazyRow(
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          modifier = Modifier.fillMaxWidth()
+        ) {
+          items(componentCounts, key = { it.first.id }) { (comp, count) ->
+            Box(modifier = Modifier.size(30.dp)) {
+              AsyncImage(
+                model = comp.iconUrl,
+                contentDescription = comp.shortName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                  .size(26.dp)
+                  .clip(CircleShape)
+                  .border(1.2.dp, Color(comp.badgeColorHex), CircleShape)
+              )
+              Box(
+                modifier = Modifier
+                  .align(Alignment.BottomEnd)
+                  .size(14.dp)
+                  .clip(CircleShape)
+                  .background(Color(0xFF0E121B))
+                  .border(1.dp, HextechGold, CircleShape),
+                contentAlignment = Alignment.Center
+              ) {
+                Text(
+                  text = "$count",
+                  color = Color.White,
+                  fontSize = 8.sp,
+                  fontWeight = FontWeight.ExtraBold,
+                  lineHeight = 9.sp
+                )
+              }
+            }
+          }
+        }
+      }
+
+      // 3. 조합에 들어가는 아이템 2열 조합표
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        uniqueCompletedItems.chunked(2).forEach { pair ->
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+          ) {
+            pair.forEach { item ->
+              val c1 = TftRepository.findComponent(item.comp1Id)
+              val c2 = TftRepository.findComponent(item.comp2Id)
+              Row(
+                modifier = Modifier
+                  .weight(1f)
+                  .clip(RoundedCornerShape(6.dp))
+                  .background(Color(0xFF1E2431))
+                  .border(0.8.dp, HextechBorder.copy(alpha = 0.8f), RoundedCornerShape(6.dp))
+                  .padding(horizontal = 5.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                AsyncImage(
+                  model = item.iconUrl,
+                  contentDescription = item.name,
+                  contentScale = ContentScale.Crop,
+                  modifier = Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .border(0.8.dp, HextechGold.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                  text = item.name,
+                  color = TextPrimary,
+                  fontSize = 9.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                if (c1 != null) {
+                  AsyncImage(
+                    model = c1.iconUrl,
+                    contentDescription = c1.shortName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(14.dp).clip(CircleShape)
+                  )
+                }
+                Text("+", color = TextMuted, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 1.dp))
+                if (c2 != null) {
+                  AsyncImage(
+                    model = c2.iconUrl,
+                    contentDescription = c2.shortName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(14.dp).clip(CircleShape)
+                  )
+                }
+              }
+            }
+            if (pair.size == 1) {
+              Spacer(modifier = Modifier.weight(1f))
+            }
+          }
+        }
+      }
     }
   }
 }
