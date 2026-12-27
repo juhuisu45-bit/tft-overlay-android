@@ -1,0 +1,50 @@
+name: Daily TFT Meta Update (KST 23:30)
+
+on:
+  schedule:
+    # 매일 한국시간(KST) 밤 23:30 실행 -> 앱의 자정(00:00) 자동 업데이트 전에 최신 메타 준비!
+    - cron: '30 14 * * *'
+  workflow_dispatch:
+    inputs:
+      max_matches:
+        description: '분석할 최신 상위 티어 매치 수 (기본 45)'
+        required: false
+        default: '45'
+
+permissions:
+  contents: write
+
+jobs:
+  update-meta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate meta_decks.json from Riot Official TFT API
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+        run: |
+          if [ -z "$RIOT_API_KEY" ]; then
+            echo "::error::RIOT_API_KEY secret이 설정되지 않았습니다. Repository Settings -> Secrets -> Actions에서 RIOT_API_KEY를 추가해주세요."
+            exit 1
+          fi
+          MAX_MATCHES="${{ github.event.inputs.max_matches || '45' }}"
+          python meta-pipeline/generate_meta.py --platform kr --regional asia --max-matches "$MAX_MATCHES" --output meta/meta_decks.json
+
+      - name: Commit and push updated meta_decks.json
+        run: |
+          git config user.name "tft-meta-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add meta/meta_decks.json
+          if git diff --staged --quiet; then
+            echo "변경된 메타 데이터가 없습니다."
+          else
+            git commit -m "chore(meta): update KR Challenger TFT meta ($(date +'%Y-%m-%d'))"
+            git push
+          fi

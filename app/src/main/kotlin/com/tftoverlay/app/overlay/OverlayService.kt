@@ -1,0 +1,317 @@
+package com.tftoverlay.app.overlay
+
+import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.IBinder
+import android.view.Gravity
+import android.view.WindowManager
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.tftoverlay.app.MainActivity
+import com.tftoverlay.app.R
+import com.tftoverlay.app.ui.overlay.FloatingBubbleContent
+import com.tftoverlay.app.ui.overlay.OverlayPanelContent
+import com.tftoverlay.app.ui.theme.TFTOverlayTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+class OverlayService : Service() {
+
+  companion object {
+    const val ACTION_START = "com.tftoverlay.app.action.START"
+    const val ACTION_STOP = "com.tftoverlay.app.action.STOP"
+    const val ACTION_START_PROJECTION = "com.tftoverlay.app.action.START_PROJECTION"
+    const val ACTION_TRIGGER_SCAN = "com.tftoverlay.app.action.TRIGGER_SCAN"
+
+    const val EXTRA_RESULT_CODE = "extra_result_code"
+    const val EXTRA_RESULT_DATA = "extra_result_data"
+
+    private const val CHANNEL_ID = "tft_overlay_channel"
+    private const val NOTIFICATION_ID = 1001
+
+    fun startOverlay(context: Context) {
+      val intent = Intent(context, OverlayService::class.java).apply { action = ACTION_START }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.startForegroundService(intent)
+      } else {
+        context.startService(intent)
+      }
+    }
+
+    fun stopOverlay(context: Context) {
+      val intent = Intent(context, OverlayService::class.java).apply { action = ACTION_STOP }
+      context.startService(intent)
+    }
+
+    fun startMediaProjection(context: Context, resultCode: Int, data: Intent) {
+      val intent = Intent(context, OverlayService::class.java).apply {
+        action = ACTION_START_PROJECTION
+        putExtra(EXTRA_RESULT_CODE, resultCode)
+        putExtra(EXTRA_RESULT_DATA, data)
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.startForegroundService(intent)
+      } else {
+        context.startService(intent)
+      }
+    }
+  }
+
+  private lateinit var windowManager: WindowManager
+  private var overlayView: ComposeView? = null
+  private var layoutParams: WindowManager.LayoutParams? = null
+  private var lifecycleOwner: OverlayLifecycleOwner? = null
+  private var captureManager: ScreenCaptureManager? = null
+  private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+  private var bubbleX = 24
+  private var bubbleY = 260
+  private var panelX = 24
+  private var panelY = 120
+
+  override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onCreate() {
+    super.onCreate()
+    OverlayStateStore.initFromPrefs(this)
+    windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+    captureManager = ScreenCaptureManager(this)
+    createNotificationChannel()
+    startForegroundCompat(withMediaProjection = false)
+    setupOverlayWindow()
+    OverlayStateStore.setOverlayRunning(true)
+
+    serviceScope.launch {
+      OverlayStateStore.isExpanded.collect { expanded ->
+        updateWindowMode(expanded)
+      }
+    }
+  }
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    when (intent?.action) {
+      ACTION_STOP -> {
+        stopSelf()
+        return START_NOT_STICKY
+      }
+      ACTION_START_PROJECTION -> {
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
+        @Suppress("DEPRECATION")
+        val data: Intent? = intent.getParcelableExtra(EXTRA_RESULT_DATA)
+        if (resultCode == Activity.RESULT_OK && data != null) {
+          startForegroundCompat(withMediaProjection = true)
+          captureManager?.startProjection(resultCode, data)
+        }
+      }
+      ACTION_TRIGGER_SCAN -> {
+        captureManager?.captureAndAnalyzeShop(OverlayStateStore.settings.value)
+      }
+    }
+    return START_STICKY
+  }
+
+  private fun startForegroundCompat(withMediaProjection: Boolean) {
+    val notification = buildNotification(withMediaProjection)
+    val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      if (withMediaProjection) {
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+      } else {
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+      }
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && withMediaProjection) {
+      ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+    } else {
+      0
+    }
+    ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, serviceType)
+  }
+
+  private fun createNotificationChannel() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val channel = NotificationChannel(
+        CHANNEL_ID,
+        "롤체 오버레이 실행 중",
+        NotificationManager.IMPORTANCE_LOW
+      ).apply {
+        description = "게임 위에 롤체 오버레이를 유지합니다."
+      }
+      val nm = getSystemService(NotificationManager::class.java)
+      nm.createNotificationChannel(channel)
+    }
+  }
+
+  private fun buildNotification(withMediaProjection: Boolean): Notification {
+    val openIntent = PendingIntent.getActivity(
+      this,
+      0,
+      Intent(this, MainActivity::class.java),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+    val stopIntent = PendingIntent.getService(
+      this,
+      1,
+      Intent(this, OverlayService::class.java).apply { action = ACTION_STOP },
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+    val statusText = if (withMediaProjection) {
+      "플로팅 오버레이 + 화면 인식 활성화됨"
+    } else {
+      "게임 위 플로팅 버블이 실행 중입니다"
+    }
+    return NotificationCompat.Builder(this, CHANNEL_ID)
+      .setSmallIcon(R.mipmap.ic_launcher)
+      .setContentTitle("롤체 오버레이")
+      .setContentText(statusText)
+      .setOngoing(true)
+      .setContentIntent(openIntent)
+      .addAction(0, "오버레이 끄기", stopIntent)
+      .build()
+  }
+
+  private fun setupOverlayWindow() {
+    val owner = OverlayLifecycleOwner().also { it.onCreate() }
+    lifecycleOwner = owner
+
+    val params = WindowManager.LayoutParams(
+      WindowManager.LayoutParams.WRAP_CONTENT,
+      WindowManager.LayoutParams.WRAP_CONTENT,
+      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+      PixelFormat.TRANSLUCENT
+    ).apply {
+      gravity = Gravity.TOP or Gravity.START
+      x = bubbleX
+      y = bubbleY
+    }
+    layoutParams = params
+
+    val composeView = ComposeView(this).apply {
+      setViewTreeLifecycleOwner(owner)
+      setViewTreeViewModelStoreOwner(owner)
+      setViewTreeSavedStateRegistryOwner(owner)
+
+      setContent {
+        TFTOverlayTheme {
+          val expanded by OverlayStateStore.isExpanded.collectAsState()
+          val pinnedDeckId by OverlayStateStore.pinnedDeckId.collectAsState()
+          val settings by OverlayStateStore.settings.collectAsState()
+          val hasProjection by OverlayStateStore.hasMediaProjection.collectAsState()
+          val scanResult by OverlayStateStore.scanResult.collectAsState()
+          val customIconPath by OverlayStateStore.customIconPath.collectAsState()
+          val customIconVersion by OverlayStateStore.customIconVersion.collectAsState()
+
+          if (!expanded) {
+            FloatingBubbleContent(
+              pinnedDeckId = pinnedDeckId,
+              showPinnedMiniBar = settings.showPinnedMiniBar,
+              customIconPath = customIconPath,
+              customIconVersion = customIconVersion,
+              onTap = { OverlayStateStore.setExpanded(true) },
+              onDragBy = { dx, dy -> moveOverlayBy(dx, dy, isPanel = false) }
+            )
+          } else {
+            OverlayPanelContent(
+              pinnedDeckId = pinnedDeckId,
+              settings = settings,
+              hasMediaProjection = hasProjection,
+              scanResult = scanResult,
+              onCollapse = { OverlayStateStore.setExpanded(false) },
+              onCloseOverlay = { stopSelf() },
+              onTogglePin = { OverlayStateStore.togglePinnedDeck(it) },
+              onOpacityChange = { OverlayStateStore.updateOpacity(it) },
+              onShopRoiChange = { top, bottom -> OverlayStateStore.updateShopRoi(top, bottom) },
+              onTriggerScan = {
+                captureManager?.captureAndAnalyzeShop(OverlayStateStore.settings.value)
+              },
+              onRequestProjection = {
+                val mainIntent = Intent(this@OverlayService, MainActivity::class.java).apply {
+                  addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(mainIntent)
+                OverlayStateStore.setExpanded(false)
+              },
+              onDragBy = { dx, dy -> moveOverlayBy(dx, dy, isPanel = true) }
+            )
+          }
+        }
+      }
+    }
+
+    overlayView = composeView
+    windowManager.addView(composeView, params)
+  }
+
+  private fun updateWindowMode(expanded: Boolean) {
+    val view = overlayView ?: return
+    val params = layoutParams ?: return
+    if (expanded) {
+      params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+      params.x = panelX
+      params.y = panelY
+    } else {
+      params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+      params.x = bubbleX
+      params.y = bubbleY
+    }
+    try {
+      windowManager.updateViewLayout(view, params)
+    } catch (_: Exception) {
+    }
+  }
+
+  private fun moveOverlayBy(dx: Float, dy: Float, isPanel: Boolean) {
+    val view = overlayView ?: return
+    val params = layoutParams ?: return
+    params.x += dx.toInt()
+    params.y += dy.toInt()
+    if (isPanel) {
+      panelX = params.x
+      panelY = params.y
+    } else {
+      bubbleX = params.x
+      bubbleY = params.y
+    }
+    try {
+      windowManager.updateViewLayout(view, params)
+    } catch (_: Exception) {
+    }
+  }
+
+  override fun onDestroy() {
+    super.onDestroy()
+    OverlayStateStore.setOverlayRunning(false)
+    OverlayStateStore.setHasMediaProjection(false)
+    captureManager?.stop()
+    captureManager = null
+    overlayView?.let { view ->
+      try {
+        windowManager.removeView(view)
+      } catch (_: Exception) {
+      }
+    }
+    overlayView = null
+    lifecycleOwner?.onDestroy()
+    lifecycleOwner = null
+    serviceScope.cancel()
+  }
+}

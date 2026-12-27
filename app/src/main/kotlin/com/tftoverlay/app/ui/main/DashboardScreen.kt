@@ -1,0 +1,745 @@
+package com.tftoverlay.app.ui.main
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.tftoverlay.app.data.LocalPrefsStore
+import com.tftoverlay.app.data.PanelSize
+import com.tftoverlay.app.data.TftRepository
+import com.tftoverlay.app.overlay.OverlayStateStore
+import com.tftoverlay.app.sync.MetaSyncScheduler
+import com.tftoverlay.app.ui.overlay.OverlayPanelContent
+import com.tftoverlay.app.ui.theme.DangerRed
+import com.tftoverlay.app.ui.theme.HextechBg
+import com.tftoverlay.app.ui.theme.HextechBorder
+import com.tftoverlay.app.ui.theme.HextechCyan
+import com.tftoverlay.app.ui.theme.HextechGold
+import com.tftoverlay.app.ui.theme.HextechGoldBright
+import com.tftoverlay.app.ui.theme.HextechSurface
+import com.tftoverlay.app.ui.theme.HextechSurfaceElevated
+import com.tftoverlay.app.ui.theme.SuccessGreen
+import com.tftoverlay.app.ui.theme.TextMuted
+import com.tftoverlay.app.ui.theme.TextPrimary
+import com.tftoverlay.app.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
+import java.io.File
+
+@Composable
+fun DashboardScreen(
+  hasOverlayPermission: Boolean,
+  hasNotificationPermission: Boolean,
+  onRequestOverlayPermission: () -> Unit,
+  onRequestNotificationPermission: () -> Unit,
+  onRequestMediaProjection: () -> Unit,
+  onToggleOverlay: () -> Unit,
+  onLaunchTftWithOverlay: () -> Unit,
+  onTriggerScan: () -> Unit,
+  onPickCustomIcon: () -> Unit,
+  onPinHomeScreenIcon: () -> Unit,
+  onResetCustomIcon: () -> Unit
+) {
+  val context = LocalContext.current
+  val isRunning by OverlayStateStore.isOverlayRunning.collectAsState()
+  val pinnedDeckId by OverlayStateStore.pinnedDeckId.collectAsState()
+  val settings by OverlayStateStore.settings.collectAsState()
+  val hasProjection by OverlayStateStore.hasMediaProjection.collectAsState()
+  val scanResult by OverlayStateStore.scanResult.collectAsState()
+  val autoSyncConfig by OverlayStateStore.autoSyncConfig.collectAsState()
+  val isMetaSyncing by OverlayStateStore.isMetaSyncing.collectAsState()
+  val customIconPath by OverlayStateStore.customIconPath.collectAsState()
+  val customIconVersion by OverlayStateStore.customIconVersion.collectAsState()
+
+  var activePage by remember { mutableIntStateOf(0) } // 0 = 제어판, 1 = 인앱 미리보기
+  var showRemoteUrlEditor by remember { mutableStateOf(false) }
+  var remoteUrlDraft by remember(autoSyncConfig.remoteMetaUrl) { mutableStateOf(autoSyncConfig.remoteMetaUrl) }
+  val scope = rememberCoroutineScope()
+
+  val nextMidnightLabel = remember(autoSyncConfig.enabled, autoSyncConfig.wifiOnly) {
+    MetaSyncScheduler.nextMidnightDisplayLabel()
+  }
+
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(HextechBg)
+      .statusBarsPadding()
+  ) {
+    // 헤더
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .background(
+          Brush.verticalGradient(listOf(HextechSurface, HextechBg))
+        )
+        .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        AppIconAvatar(
+          customIconPath = customIconPath,
+          customIconVersion = customIconVersion,
+          sizeDp = 36
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column {
+          Text(
+            text = "롤체 오버레이",
+            color = HextechGoldBright,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.ExtraBold
+          )
+          Text(
+            text = "Galaxy S26 Ultra · 패치 ${autoSyncConfig.ddragonVersion} · 자정 자동 업데이트",
+            color = TextSecondary,
+            fontSize = 11.sp
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(12.dp))
+
+      // 상단 모드 전환 탭
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(10.dp))
+          .background(HextechSurface)
+          .border(1.dp, HextechBorder, RoundedCornerShape(10.dp))
+          .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+      ) {
+        listOf("오버레이 제어 & 설정", "덱 · 아이템 미리보기").forEachIndexed { idx, title ->
+          val active = activePage == idx
+          Box(
+            modifier = Modifier
+              .weight(1f)
+              .clip(RoundedCornerShape(8.dp))
+              .background(if (active) HextechGold else HextechSurface)
+              .clickable { activePage = idx }
+              .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center
+          ) {
+            Text(
+              text = title,
+              color = if (active) HextechBg else TextSecondary,
+              fontSize = 12.sp,
+              fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium
+            )
+          }
+        }
+      }
+    }
+
+    if (activePage == 1) {
+      Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+        OverlayPanelContent(
+          pinnedDeckId = pinnedDeckId,
+          settings = settings,
+          hasMediaProjection = hasProjection,
+          scanResult = scanResult,
+          onCollapse = {},
+          onCloseOverlay = {},
+          onTogglePin = { OverlayStateStore.togglePinnedDeck(it) },
+          onOpacityChange = { OverlayStateStore.updateOpacity(it) },
+          onShopRoiChange = { top, bottom -> OverlayStateStore.updateShopRoi(top, bottom) },
+          onTriggerScan = onTriggerScan,
+          onRequestProjection = onRequestMediaProjection,
+          embeddedMode = true
+        )
+      }
+    } else {
+      LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+      ) {
+        // 메인 실행 버튼 + 원터치 롤체 모바일 동시 실행
+        item {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+              onClick = {
+                if (!hasOverlayPermission) {
+                  onRequestOverlayPermission()
+                } else {
+                  onToggleOverlay()
+                }
+              },
+              colors = ButtonDefaults.buttonColors(
+                containerColor = if (isRunning) DangerRed else HextechGold,
+                contentColor = if (isRunning) TextPrimary else HextechBg
+              ),
+              shape = RoundedCornerShape(14.dp),
+              modifier = Modifier.fillMaxWidth().height(54.dp)
+            ) {
+              Icon(
+                imageVector = if (isRunning) Icons.Default.Stop else Icons.Default.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp)
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(
+                text = when {
+                  !hasOverlayPermission -> "먼저 '다른 앱 위에 표시' 권한 허용하기"
+                  isRunning -> "오버레이 끄기"
+                  else -> "플로팅 오버레이 시작하기"
+                },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold
+              )
+            }
+
+            OutlinedButton(
+              onClick = {
+                if (!hasOverlayPermission) {
+                  onRequestOverlayPermission()
+                } else {
+                  onLaunchTftWithOverlay()
+                }
+              },
+              border = BorderStroke(1.2.dp, HextechCyan),
+              shape = RoundedCornerShape(12.dp),
+              modifier = Modifier.fillMaxWidth().height(46.dp)
+            ) {
+              Icon(
+                imageVector = Icons.Default.PlayArrow,
+                contentDescription = null,
+                tint = HextechCyan,
+                modifier = Modifier.size(18.dp)
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = "오버레이 켜고 롤체 모바일 바로 실행",
+                color = HextechCyan,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+              )
+            }
+          }
+        }
+
+        // 밤 12시 자동 메타 업데이트 카드
+        item {
+          SectionCard(title = "메타 자동 업데이트 (매일 밤 12시)") {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Icon(Icons.Default.Schedule, contentDescription = null, tint = HextechCyan, modifier = Modifier.size(15.dp))
+                  Spacer(modifier = Modifier.width(5.dp))
+                  Text("매일 밤 12:00 자동 업데이트", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                  text = if (autoSyncConfig.enabled) {
+                    "다음 예약: $nextMidnightLabel (${if (autoSyncConfig.wifiOnly) "Wi-Fi 연결 시" else "모든 인터넷 연결 시"})"
+                  } else {
+                    "자동 업데이트 꺼짐"
+                  },
+                  color = if (autoSyncConfig.enabled) HextechCyan else TextMuted,
+                  fontSize = 10.sp
+                )
+              }
+              Switch(
+                checked = autoSyncConfig.enabled,
+                onCheckedChange = { enabled ->
+                  val updated = autoSyncConfig.copy(enabled = enabled)
+                  LocalPrefsStore.saveAutoSyncConfig(context, updated)
+                  OverlayStateStore.updateAutoSyncConfig(updated)
+                  MetaSyncScheduler.applySchedule(context, enabled, updated.wifiOnly)
+                },
+                colors = SwitchDefaults.colors(checkedThumbColor = HextechBg, checkedTrackColor = HextechGold)
+              )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Wi-Fi 전용 vs 모든 인터넷 선택
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              listOf(true to "Wi-Fi 연결 시만", false to "Wi-Fi + 모바일 데이터").forEach { (wifiOnlyOpt, label) ->
+                val active = autoSyncConfig.wifiOnly == wifiOnlyOpt
+                Box(
+                  modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (active) HextechCyan else HextechSurfaceElevated)
+                    .clickable {
+                      val updated = autoSyncConfig.copy(wifiOnly = wifiOnlyOpt)
+                      LocalPrefsStore.saveAutoSyncConfig(context, updated)
+                      OverlayStateStore.updateAutoSyncConfig(updated)
+                      MetaSyncScheduler.applySchedule(context, updated.enabled, wifiOnlyOpt)
+                    }
+                    .padding(vertical = 7.dp),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Text(
+                    text = label,
+                    color = if (active) HextechBg else TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                  )
+                }
+              }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+              text = autoSyncConfig.lastSyncLabel,
+              color = TextSecondary,
+              fontSize = 10.sp,
+              lineHeight = 14.sp
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              OutlinedButton(
+                onClick = {
+                  if (!isMetaSyncing) {
+                    scope.launch {
+                      OverlayStateStore.setMetaSyncing(true)
+                      val res = TftRepository.performFullMetaSync(
+                        context = context,
+                        currentConfig = autoSyncConfig,
+                        isAutoTrigger = false
+                      )
+                      LocalPrefsStore.saveAutoSyncConfig(context, res)
+                      OverlayStateStore.updateAutoSyncConfig(res)
+                      OverlayStateStore.bumpDeckDataVersion()
+                      OverlayStateStore.setMetaSyncing(false)
+                    }
+                  }
+                },
+                border = BorderStroke(1.dp, HextechCyan),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.weight(1f)
+              ) {
+                if (isMetaSyncing) {
+                  CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = HextechCyan)
+                } else {
+                  Icon(Icons.Default.Refresh, contentDescription = null, tint = HextechCyan, modifier = Modifier.size(15.dp))
+                }
+                Spacer(modifier = Modifier.width(5.dp))
+                Text("지금 업데이트", color = HextechCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+              }
+
+              OutlinedButton(
+                onClick = { showRemoteUrlEditor = !showRemoteUrlEditor },
+                border = BorderStroke(1.dp, HextechBorder),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+              ) {
+                Text(
+                  text = if (showRemoteUrlEditor) "JSON 주소 접기" else "외부 메타 JSON",
+                  color = TextSecondary,
+                  fontSize = 11.sp
+                )
+              }
+            }
+
+            if (showRemoteUrlEditor) {
+              Spacer(modifier = Modifier.height(8.dp))
+              Text(
+                text = "GitHub Actions 자동화 연결: '내아이디/저장소명' (예: myid/tft-overlay) 또는 Raw JSON URL을 입력하면 매일 밤 12시 자동으로 최신 KR 챌린저 메타가 반영됩니다.",
+                color = TextMuted,
+                fontSize = 10.sp,
+                lineHeight = 13.sp
+              )
+              Spacer(modifier = Modifier.height(6.dp))
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+              ) {
+                Box(
+                  modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(HextechBg)
+                    .border(1.dp, HextechBorder, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp),
+                  contentAlignment = Alignment.CenterStart
+                ) {
+                  if (remoteUrlDraft.isEmpty()) {
+                    Text("아이디/저장소명 또는 https://.../meta_decks.json", color = TextMuted, fontSize = 10.sp)
+                  }
+                  BasicTextField(
+                    value = remoteUrlDraft,
+                    onValueChange = { remoteUrlDraft = it },
+                    singleLine = true,
+                    cursorBrush = SolidColor(HextechGold),
+                    textStyle = TextStyle(color = TextPrimary, fontSize = 11.sp),
+                    modifier = Modifier.fillMaxWidth()
+                  )
+                }
+                Box(
+                  modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(HextechGold)
+                    .clickable {
+                      val normalized = TftRepository.normalizeRemoteMetaUrl(remoteUrlDraft)
+                      remoteUrlDraft = normalized
+                      val updated = autoSyncConfig.copy(remoteMetaUrl = normalized)
+                      LocalPrefsStore.saveAutoSyncConfig(context, updated)
+                      OverlayStateStore.updateAutoSyncConfig(updated)
+                      showRemoteUrlEditor = false
+                    }
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                  Text("저장", color = HextechBg, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                }
+              }
+            }
+          }
+        }
+
+        // 앱 & 오버레이 아이콘 커스터마이징 카드
+        item {
+          SectionCard(title = "내 사진으로 아이콘 바꾸기") {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              AppIconAvatar(
+                customIconPath = customIconPath,
+                customIconVersion = customIconVersion,
+                sizeDp = 52
+              )
+              Spacer(modifier = Modifier.width(12.dp))
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = if (customIconPath != null) "커스텀 사진 아이콘 적용됨" else "기본 TFT 헥스테크 아이콘 사용 중",
+                  color = TextPrimary,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold
+                )
+                Text(
+                  text = "사진을 고르면 플로팅 버블이 즉시 바뀌고, 홈 화면에도 같은 사진으로 앱 아이콘을 바로 만들 수 있어요.",
+                  color = TextSecondary,
+                  fontSize = 10.sp,
+                  lineHeight = 14.sp
+                )
+              }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              Button(
+                onClick = onPickCustomIcon,
+                colors = ButtonDefaults.buttonColors(containerColor = HextechGold, contentColor = HextechBg),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.weight(1f)
+              ) {
+                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text("사진 선택", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+              }
+
+              OutlinedButton(
+                onClick = onPinHomeScreenIcon,
+                border = BorderStroke(1.dp, HextechCyan),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.weight(1f)
+              ) {
+                Icon(Icons.AutoMirrored.Filled.AddToHomeScreen, contentDescription = null, tint = HextechCyan, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("홈 아이콘 추가", color = HextechCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+              }
+
+              if (customIconPath != null) {
+                OutlinedButton(
+                  onClick = onResetCustomIcon,
+                  border = BorderStroke(1.dp, HextechBorder),
+                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                  shape = RoundedCornerShape(8.dp)
+                ) {
+                  Icon(Icons.Default.Restore, contentDescription = "복원", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                }
+              }
+            }
+          }
+        }
+
+        // 권한 체크리스트
+        item {
+          SectionCard(title = "필수 · 선택 권한 설정") {
+            PermissionRow(
+              title = "1. 다른 앱 위에 표시 (필수)",
+              subtitle = "롤체 모바일 위에 플로팅 버블과 덱 패널을 띄웁니다.",
+              granted = hasOverlayPermission,
+              actionLabel = "권한 설정",
+              onAction = onRequestOverlayPermission
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PermissionRow(
+              title = "2. 알림 권한 (권장)",
+              subtitle = "백그라운드 유지 및 상단바 원터치 종료에 사용됩니다.",
+              granted = hasNotificationPermission,
+              actionLabel = "허용",
+              onAction = onRequestNotificationPermission
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PermissionRow(
+              title = "3. 화면 인식 권한 (3단계 스마트 기능)",
+              subtitle = "MediaProjection으로 상점 5칸 ROI를 스캔합니다.",
+              granted = hasProjection,
+              actionLabel = if (isRunning) "권한 켜기" else "오버레이 후 켜기",
+              onAction = onRequestMediaProjection
+            )
+          }
+        }
+
+        // 오버레이 커스터마이징
+        item {
+          SectionCard(title = "오버레이 화면 설정 (S26 울트라 최적화)") {
+            Text(
+              text = "배경 불투명도: ${(settings.opacity * 100).toInt()}%",
+              color = TextPrimary,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold
+            )
+            Slider(
+              value = settings.opacity,
+              onValueChange = { OverlayStateStore.updateOpacity(it) },
+              valueRange = 0.50f..1.0f,
+              colors = SliderDefaults.colors(thumbColor = HextechGold, activeTrackColor = HextechGold)
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("패널 크기", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              PanelSize.entries.forEach { size ->
+                val selected = settings.panelSize == size
+                Box(
+                  modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (selected) HextechGold else HextechSurfaceElevated)
+                    .clickable { OverlayStateStore.updatePanelSize(size) }
+                    .padding(vertical = 8.dp),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Text(
+                    text = size.label,
+                    color = if (selected) HextechBg else TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                  )
+                }
+              }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text("핀 고정 덱 미니바 표시", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("접었을 때도 버블 옆에 목표 덱과 핵심템을 표시합니다.", color = TextSecondary, fontSize = 10.sp)
+              }
+              Switch(
+                checked = settings.showPinnedMiniBar,
+                onCheckedChange = { OverlayStateStore.updateShowPinnedMiniBar(it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = HextechBg, checkedTrackColor = HextechGold)
+              )
+            }
+          }
+        }
+
+        item { Spacer(modifier = Modifier.height(16.dp)) }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AppIconAvatar(
+  customIconPath: String?,
+  customIconVersion: Long,
+  sizeDp: Int
+) {
+  val context = LocalContext.current
+  Box(
+    modifier = Modifier
+      .size(sizeDp.dp)
+      .clip(CircleShape)
+      .background(HextechSurfaceElevated)
+      .border(1.8.dp, HextechGold, CircleShape),
+    contentAlignment = Alignment.Center
+  ) {
+    if (!customIconPath.isNullOrBlank() && File(customIconPath).exists()) {
+      val req = remember(customIconPath, customIconVersion) {
+        ImageRequest.Builder(context)
+          .data(File(customIconPath))
+          .memoryCacheKey("$customIconPath#$customIconVersion")
+          .diskCacheKey("$customIconPath#$customIconVersion")
+          .build()
+      }
+      AsyncImage(
+        model = req,
+        contentDescription = "앱 아이콘",
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize().clip(CircleShape)
+      )
+    } else {
+      Icon(
+        imageVector = Icons.Default.Layers,
+        contentDescription = null,
+        tint = HextechGold,
+        modifier = Modifier.size((sizeDp * 0.55f).dp)
+      )
+    }
+  }
+}
+
+@Composable
+private fun SectionCard(
+  title: String,
+  content: @Composable () -> Unit
+) {
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(12.dp))
+      .background(HextechSurface)
+      .border(1.dp, HextechBorder, RoundedCornerShape(12.dp))
+      .padding(14.dp)
+  ) {
+    Text(
+      text = title,
+      color = HextechGold,
+      fontSize = 13.sp,
+      fontWeight = FontWeight.Bold
+    )
+    Spacer(modifier = Modifier.height(10.dp))
+    content()
+  }
+}
+
+@Composable
+private fun PermissionRow(
+  title: String,
+  subtitle: String,
+  granted: Boolean,
+  actionLabel: String,
+  onAction: () -> Unit
+) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(8.dp))
+      .background(HextechSurfaceElevated.copy(alpha = 0.6f))
+      .padding(10.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Icon(
+      imageVector = if (granted) Icons.Default.CheckCircle else Icons.Default.Warning,
+      contentDescription = null,
+      tint = if (granted) SuccessGreen else HextechGold,
+      modifier = Modifier.size(20.dp)
+    )
+    Spacer(modifier = Modifier.width(8.dp))
+    Column(modifier = Modifier.weight(1f)) {
+      Text(title, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+      Text(subtitle, color = TextSecondary, fontSize = 10.sp, lineHeight = 13.sp)
+    }
+    Spacer(modifier = Modifier.width(8.dp))
+    if (granted) {
+      Text(
+        text = "허용됨",
+        color = SuccessGreen,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold
+      )
+    } else {
+      Box(
+        modifier = Modifier
+          .clip(RoundedCornerShape(6.dp))
+          .background(HextechGold)
+          .clickable { onAction() }
+          .padding(horizontal = 10.dp, vertical = 6.dp)
+      ) {
+        Text(actionLabel, color = HextechBg, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+      }
+    }
+  }
+}

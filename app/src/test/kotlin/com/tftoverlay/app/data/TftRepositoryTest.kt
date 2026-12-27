@@ -1,0 +1,104 @@
+package com.tftoverlay.app.data
+
+import com.tftoverlay.app.sync.MetaSyncScheduler
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+
+class TftRepositoryTest {
+  @Test
+  fun completedItems_matrixHas36Recipes() {
+    assertEquals(36, TftRepository.completedItems.size)
+  }
+
+  @Test
+  fun findCompletedItems_twoComponentsMatchesOrderAgnostic() {
+    val a = TftRepository.findCompletedItems("bf", "tear")
+    val b = TftRepository.findCompletedItems("tear", "bf")
+    assertEquals(1, a.size)
+    assertEquals("쇼진의 창", a.first().name)
+    assertEquals(a, b)
+  }
+
+  @Test
+  fun levelOdds_eachRowSumsTo100() {
+    TftRepository.levelOddsTable.forEach { row ->
+      assertEquals("Level ${row.level} odds should sum to 100", 100, row.odds.sum())
+    }
+  }
+
+  @Test
+  fun decks_allUnitsAndItemsResolveCleanly() {
+    assertTrue(TftRepository.decks.isNotEmpty())
+    TftRepository.decks.forEach { deck ->
+      assertEquals(listOf(5, 6, 7, 8, 9, 10), deck.levelLineups.keys.sorted())
+      (deck.finalUnits + deck.levelLineups.values.flatten()).forEach { unit ->
+        val champ = TftRepository.findChampion(unit.championId)
+        assertNotNull("Champion ${unit.championId} missing in ${deck.id}", champ)
+        unit.itemIds.forEach { itemId ->
+          assertNotNull("Item $itemId missing in ${deck.id}", TftRepository.findCompletedItem(itemId))
+        }
+      }
+    }
+    val evelynn = TftRepository.findChampion("Evelynn")
+    assertNotNull(evelynn?.unlockCondition)
+  }
+
+  @Test
+  fun midnightDelay_calculatesExactTimeUntilNext0000() {
+    val now = LocalDateTime.of(2026, 12, 28, 22, 30, 0)
+    val delayMs = MetaSyncScheduler.calculateDelayMillisUntilMidnight(now)
+    assertEquals(90 * 60 * 1000L, delayMs)
+    assertEquals("12/29 00:00", MetaSyncScheduler.nextMidnightDisplayLabel(now))
+  }
+
+  @Test
+  fun remoteMetaJson_parsesCustomDeckAndDynamicChampion() {
+    val sampleJson = """
+      {
+        "updatedAt": "2026-12-28 23:30 KST",
+        "patch": "16.24.1",
+        "source": "Riot Official TFT Match API",
+        "champions": [
+          {
+            "id": "FutureCarry",
+            "name": "신규시즌캐리",
+            "cost": 5,
+            "portraitUrl": "https://example.com/future.png",
+            "traits": ["신규시너지"],
+            "role": "메인 캐리",
+            "recommendedItemIds": ["shojin", "jg", "rabadon"],
+            "unlockCondition": "신규 시너지 3명 배치"
+          }
+        ],
+        "decks": [
+          {
+            "id": "custom-1",
+            "name": "테스트 원격 메타 덱",
+            "tier": "S",
+            "finalUnits": [
+              { "championId": "FutureCarry", "row": 3, "col": 6, "isCarry": true, "targetStars": 2, "itemIds": ["shojin", "jg"] }
+            ]
+          }
+        ]
+      }
+    """.trimIndent()
+    try {
+      val parsed = TftRepository.applyRemoteMetaBundle(sampleJson)
+      assertEquals(1, parsed.size)
+      assertEquals("테스트 원격 메타 덱", parsed.first().name)
+      val dynamicChamp = TftRepository.findChampion("FutureCarry")
+      assertNotNull(dynamicChamp)
+      assertEquals("신규시즌캐리", dynamicChamp?.name)
+      assertEquals("신규 시너지 3명 배치", dynamicChamp?.unlockCondition)
+      assertEquals(
+        "https://raw.githubusercontent.com/myid/tft-overlay/main/meta/meta_decks.json",
+        TftRepository.normalizeRemoteMetaUrl("myid/tft-overlay")
+      )
+    } finally {
+      TftRepository.clearRemoteOverrides()
+    }
+  }
+}
