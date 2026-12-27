@@ -1,7 +1,13 @@
 package com.tftoverlay.app.data
 
 import android.content.Context
+import coil.imageLoader
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -80,6 +86,8 @@ object TftRepository {
     // 장갑 조합
     CompletedItem("tg", "도적의 장갑", "glove", "glove", "매 라운드 무작위 완성 아이템 2개 장착", "유틸", itemImg("tft_item_thiefsgloves"))
   )
+
+  private val componentMap: Map<String, ItemComponent> = components.associateBy { it.id }
 
   private val itemMap: Map<String, CompletedItem> = completedItems.associateBy { it.id }
 
@@ -735,7 +743,7 @@ object TftRepository {
     LevelOdds(10, "MAX", listOf(5, 10, 20, 40, 25), "5코 3성 / 최종 완성")
   )
 
-  fun findComponent(id: String): ItemComponent? = components.find { it.id == id }
+  fun findComponent(id: String): ItemComponent? = componentMap[id]
 
   fun findCompletedItem(id: String): CompletedItem? = itemMap[id]
 
@@ -929,6 +937,12 @@ object TftRepository {
       }
     }
 
+    // 4. 오프라인 인게임 데이터 0B를 위해 모든 챔피언·아이템 아이콘을 영구 디스크 캐시에 미리 저장
+    val cachedIcons = prefetchAllIcons(context)
+    if (cachedIcons > 0) {
+      statusParts.add("아이콘 ${cachedIcons}종 로컬 저장")
+    }
+
     val summary = if (statusParts.isNotEmpty()) {
       "$nowLabel ($triggerTag) 완료 · ${statusParts.joinToString(" · ")}"
     } else {
@@ -942,6 +956,42 @@ object TftRepository {
       ddragonVersion = latestVersion,
       remoteDeckCount = remoteCount
     )
+  }
+
+  /**
+   * 업데이트 시점(Wi-Fi/수동 동기화)에 모든 챔피언 초상화와 아이템 아이콘을 영구 디스크 캐시에 미리 받아둠.
+   * 이후 오버레이 실행 중에는 네트워크 0B로 즉시 표시됩니다.
+   */
+  suspend fun prefetchAllIcons(context: Context): Int = withContext(Dispatchers.IO) {
+    val urls = (
+      champions.values.map { it.portraitUrl } +
+        components.map { it.iconUrl } +
+        completedItems.map { it.iconUrl }
+      ).distinct().filter { it.startsWith("http") }
+
+    val loader = context.applicationContext.imageLoader
+    var okCount = 0
+    urls.chunked(8).forEach { batch ->
+      coroutineScope {
+        batch.map { url ->
+          async {
+            try {
+              val req = ImageRequest.Builder(context.applicationContext)
+                .data(url)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .memoryCachePolicy(CachePolicy.DISABLED)
+                .networkCachePolicy(CachePolicy.ENABLED)
+                .build()
+              val res = loader.execute(req)
+              if (res.drawable != null) 1 else 0
+            } catch (_: Exception) {
+              0
+            }
+          }
+        }.awaitAll().sum().let { okCount += it }
+      }
+    }
+    okCount
   }
 
   suspend fun syncWithCommunityDragon(): CDragonSyncInfo = withContext(Dispatchers.IO) {

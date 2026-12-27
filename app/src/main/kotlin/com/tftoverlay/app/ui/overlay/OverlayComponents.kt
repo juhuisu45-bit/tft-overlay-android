@@ -308,9 +308,10 @@ fun OverlayPanelContent(
           )
           Spacer(modifier = Modifier.width(6.dp))
           Text(
-            text = "시즌 19 · ${(settings.opacity * 100).toInt()}%",
-            color = TextMuted,
-            fontSize = 10.sp
+            text = if (embeddedMode) "시즌 19" else "0B 오프라인 · ${(settings.opacity * 100).toInt()}%",
+            color = if (embeddedMode) TextMuted else SuccessGreen,
+            fontSize = 10.sp,
+            fontWeight = if (embeddedMode) FontWeight.Normal else FontWeight.SemiBold
           )
           Spacer(modifier = Modifier.weight(1f))
 

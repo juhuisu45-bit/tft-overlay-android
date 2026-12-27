@@ -16,6 +16,11 @@ class MetaSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
   override suspend fun doWork(): Result {
+    // 게임 중(플로팅 오버레이 실행 중)에는 절대 네트워크/CPU를 쓰지 않고 종료 후로 미룸!
+    if (OverlayStateStore.isOverlayRunning.value) {
+      return Result.retry()
+    }
+
     val currentConfig = LocalPrefsStore.loadAutoSyncConfig(applicationContext)
     OverlayStateStore.setMetaSyncing(true)
 

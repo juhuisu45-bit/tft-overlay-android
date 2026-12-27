@@ -353,6 +353,13 @@ fun DashboardScreen(
               fontSize = 10.sp,
               lineHeight = 14.sp
             )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text = "🔒 인게임 최적화: 오버레이 실행 중에는 네트워크 통신(0B) 및 백그라운드 업데이트를 자동 차단하고 로컬 캐시만 사용합니다.",
+              color = SuccessGreen,
+              fontSize = 10.sp,
+              lineHeight = 13.sp
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 

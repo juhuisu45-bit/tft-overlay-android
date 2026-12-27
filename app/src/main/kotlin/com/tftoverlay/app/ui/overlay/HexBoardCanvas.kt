@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,22 +114,22 @@ fun HexBoardCanvas(
       return Offset(cx, cy)
     }
 
-    // 1. 빈 육각 그리드 배경 먼저 렌더
+  // 1. 빈 육각 그리드 배경 먼저 렌더 (Path 객체 1개 재사용으로 GC 부담 제거)
+    val reusablePath = remember { Path() }
     Canvas(modifier = Modifier.fillMaxSize()) {
       for (r in 0 until rows) {
         for (c in 0 until cols) {
           val center = hexCenter(r, c)
-          val path = Path().apply {
-            for (i in 0 until 6) {
-              val angleRad = Math.toRadians((60 * i - 30).toDouble())
-              val px = center.x + (radius * 0.92f) * cos(angleRad).toFloat()
-              val py = center.y + (radius * 0.92f) * sin(angleRad).toFloat()
-              if (i == 0) moveTo(px, py) else lineTo(px, py)
-            }
-            close()
+          reusablePath.reset()
+          for (i in 0 until 6) {
+            val angleRad = Math.toRadians((60 * i - 30).toDouble())
+            val px = center.x + (radius * 0.92f) * cos(angleRad).toFloat()
+            val py = center.y + (radius * 0.92f) * sin(angleRad).toFloat()
+            if (i == 0) reusablePath.moveTo(px, py) else reusablePath.lineTo(px, py)
           }
-          drawPath(path, color = HextechSurfaceElevated.copy(alpha = 0.45f))
-          drawPath(path, color = HextechBorder.copy(alpha = 0.65f), style = Stroke(width = 1.4f))
+          reusablePath.close()
+          drawPath(reusablePath, color = HextechSurfaceElevated.copy(alpha = 0.45f))
+          drawPath(reusablePath, color = HextechBorder.copy(alpha = 0.65f), style = Stroke(width = 1.4f))
         }
       }
     }
