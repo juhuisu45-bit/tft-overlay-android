@@ -33,7 +33,7 @@ class TftRepositoryTest {
 
   @Test
   fun decks_allUnitsAndItemsResolveCleanly() {
-    assertTrue(TftRepository.decks.isNotEmpty())
+    assertTrue("Expected at least 15 decks", TftRepository.decks.size >= 15)
     TftRepository.decks.forEach { deck ->
       assertEquals(listOf(5, 6, 7, 8, 9, 10), deck.levelLineups.keys.sorted())
       (deck.finalUnits + deck.levelLineups.values.flatten()).forEach { unit ->

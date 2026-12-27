@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,8 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Size
 import java.io.File
 import com.tftoverlay.app.data.AugmentGrade
 import com.tftoverlay.app.data.AugmentInfo
@@ -106,6 +108,40 @@ import com.tftoverlay.app.ui.theme.TierBColor
 import com.tftoverlay.app.ui.theme.TierSColor
 import com.tftoverlay.app.ui.theme.costColor
 
+private val BubbleBgBrush = Brush.linearGradient(
+  listOf(Color(0xFF1F2B46), Color(0xFF0E1525))
+)
+
+private val PortraitScrimBrush = Brush.verticalGradient(
+  colors = listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.85f))
+)
+
+/**
+ * 스크롤 잔렉 방지를 위해 지정 픽셀로 다운샘플링 + ImageRequest 메모이제이션을 적용한 초경량 아이콘.
+ */
+@Composable
+private fun CachedIconImage(
+  url: String,
+  contentDescription: String?,
+  decodeSizePx: Int,
+  modifier: Modifier = Modifier
+) {
+  val context = LocalContext.current
+  val req = remember(url, decodeSizePx) {
+    ImageRequest.Builder(context)
+      .data(url)
+      .size(Size(decodeSizePx, decodeSizePx))
+      .crossfade(false)
+      .build()
+  }
+  AsyncImage(
+    model = req,
+    contentDescription = contentDescription,
+    contentScale = ContentScale.Crop,
+    modifier = modifier
+  )
+}
+
 /**
  * 게임 화면 가장자리에 떠 있는 축소형 플로팅 버블 (+ 선택적 핀 덱 미니바 + 핵심템 그림).
  */
@@ -137,11 +173,7 @@ fun FloatingBubbleContent(
       modifier = Modifier
         .size(48.dp)
         .clip(CircleShape)
-        .background(
-          Brush.linearGradient(
-            listOf(Color(0xFF1F2B46), Color(0xFF0E1525))
-          )
-        )
+        .background(BubbleBgBrush)
         .border(2.dp, HextechGold, CircleShape),
       contentAlignment = Alignment.Center
     ) {
@@ -503,7 +535,7 @@ private fun DecksTab(
       verticalArrangement = Arrangement.spacedBy(8.dp),
       contentPadding = PaddingValues(bottom = 12.dp)
     ) {
-      items(filteredDecks, key = { it.id }) { deck ->
+      items(filteredDecks, key = { it.id }, contentType = { "deck_card" }) { deck ->
         val isPinned = deck.id == pinnedDeckId
         val isOpen = deck.id == expandedDeckId
         DeckCardItem(
@@ -602,11 +634,14 @@ private fun DeckCardItem(
     Spacer(modifier = Modifier.height(6.dp))
 
     // 롤체지지 스타일 상단 최종 조합 챔피언 초상화 + 하단 아이템 그림 스트립
-    LazyRow(
+    // (LazyColumn 내부 중첩 LazyRow 제거 -> horizontalScroll Row로 스크롤 잔렉 완전 제거!)
+    Row(
       horizontalArrangement = Arrangement.spacedBy(5.dp),
-      modifier = Modifier.fillMaxWidth()
+      modifier = Modifier
+        .fillMaxWidth()
+        .horizontalScroll(rememberScrollState())
     ) {
-      items(deck.finalUnits, key = { "${deck.id}_${it.championId}" }) { unit ->
+      deck.finalUnits.forEach { unit ->
         val champ = TftRepository.findChampion(unit.championId)
         if (champ != null) {
           ChampionPortraitStripTile(
@@ -822,8 +857,11 @@ private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold
       )
-      LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(deck.recommendedAugments) { augName ->
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+      ) {
+        deck.recommendedAugments.forEach { augName ->
           val matched = TftRepository.augments.find {
             it.name.contains(augName) || augName.contains(it.name.substringBefore(" "))
           }
@@ -893,16 +931,16 @@ private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
 
       // 2. 초밥집 핵심 재료 아이템 개수 배지 줄
       if (componentCounts.isNotEmpty()) {
-        LazyRow(
+        Row(
           horizontalArrangement = Arrangement.spacedBy(6.dp),
-          modifier = Modifier.fillMaxWidth()
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
         ) {
-          items(componentCounts, key = { it.first.id }) { (comp, count) ->
+          componentCounts.forEach { (comp, count) ->
             Box(modifier = Modifier.size(30.dp)) {
-              AsyncImage(
-                model = comp.iconUrl,
+              CachedIconImage(
+                url = comp.iconUrl,
                 contentDescription = comp.shortName,
-                contentScale = ContentScale.Crop,
+                decodeSizePx = 64,
                 modifier = Modifier
                   .size(26.dp)
                   .clip(CircleShape)
@@ -1036,21 +1074,17 @@ private fun ChampionPortraitStripTile(
         .border(1.8.dp, borderCol, RoundedCornerShape(6.dp))
         .background(HextechBg)
     ) {
-      AsyncImage(
-        model = champion.portraitUrl,
+      CachedIconImage(
+        url = champion.portraitUrl,
         contentDescription = champion.name,
-        contentScale = ContentScale.Crop,
+        decodeSizePx = 96,
         modifier = Modifier.fillMaxSize()
       )
-      // 하단 이름 배경 그라데이션
+      // 하단 이름 배경 그라데이션 (사전 할당 Brush 재사용)
       Box(
         modifier = Modifier
           .fillMaxSize()
-          .background(
-            Brush.verticalGradient(
-              colors = listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.85f))
-            )
-          )
+          .background(PortraitScrimBrush)
       )
       Text(
         text = champion.name,
@@ -1099,10 +1133,10 @@ private fun ChampionPortraitStripTile(
       unit.itemIds.take(3).forEach { itemId ->
         val item = TftRepository.findCompletedItem(itemId)
         if (item != null) {
-          AsyncImage(
-            model = item.iconUrl,
+          CachedIconImage(
+            url = item.iconUrl,
             contentDescription = item.name,
-            contentScale = ContentScale.Crop,
+            decodeSizePx = 40,
             modifier = Modifier
               .size(13.dp)
               .clip(RoundedCornerShape(2.dp))
@@ -1233,7 +1267,7 @@ private fun ItemsTab(pinnedDeckId: String?) {
       verticalArrangement = Arrangement.spacedBy(5.dp),
       contentPadding = PaddingValues(bottom = 8.dp)
     ) {
-      items(results, key = { it.id }) { item ->
+      items(results, key = { it.id }, contentType = { "item_row" }) { item ->
         val isPinnedCore = item.id in pinnedItemIds
         val c1 = TftRepository.findComponent(item.comp1Id)
         val c2 = TftRepository.findComponent(item.comp2Id)
@@ -1438,7 +1472,7 @@ private fun AugmentsTab(pinnedDeckId: String?) {
       verticalArrangement = Arrangement.spacedBy(6.dp),
       contentPadding = PaddingValues(bottom = 10.dp)
     ) {
-      items(filtered, key = { it.id }) { aug ->
+      items(filtered, key = { it.id }, contentType = { "augment_card" }) { aug ->
         val gradeCol = Color(aug.grade.colorHex)
         val isPinnedRec = pinnedAugmentKeywords.any { kw ->
           aug.name.contains(kw) || kw.contains(aug.name.substringBefore(" "))

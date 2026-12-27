@@ -276,8 +276,170 @@ object TftRepository {
       traits = listOf("주문술사", "현혹술사"), role = "지속딜 AP 캐리",
       recommendedItemIds = listOf("morello", "shiv", "shojin", "archangel", "blue"),
       itemSynergyTip = "도트 피해가 전이되어 모렐로노미콘 + 공허의 지팡이 효율이 최상급입니다."
+    ),
+    // 추가 시즌 19 핵심 메타 챔피언 23종
+    ChampionInfo(
+      id = "Kaisa", name = "카이사", cost = 4, portraitUrl = champImg("Kaisa"),
+      traits = listOf("재주꾼", "K/DA"), role = "메인 4코 AD/스킬 원딜 캐리",
+      recommendedItemIds = listOf("shojin", "ie", "lw", "gs", "guinsoo", "guardbreaker"),
+      itemSynergyTip = "쇼진의 창으로 스킬 회전율을 높이고 무한의 대검 + 최후의 속삭임으로 광역 폭딜을 넣습니다."
+    ),
+    ChampionInfo(
+      id = "Kayle", name = "케일", cost = 4, portraitUrl = champImg("Kayle"),
+      traits = listOf("재즈", "신속타격", "펜타킬"), role = "메인 공속·마법 성장형 캐리",
+      recommendedItemIds = listOf("guinsoo", "nashor", "jg", "rabadon", "gb", "qss"),
+      itemSynergyTip = "구인수의 격노검 + 내셔의 이빨로 공속을 폭발시키면 후반 광역 화력이 최상급입니다."
+    ),
+    ChampionInfo(
+      id = "Annie", name = "애니", cost = 3, portraitUrl = champImg("Annie"),
+      traits = listOf("전쟁기계", "주문술사"), role = "소환·체력형 메인 탱커",
+      recommendedItemIds = listOf("warmog", "bramble", "dclaw", "gargoyle", "redemption"),
+      itemSynergyTip = "전쟁기계 피해 감소와 높은 체력 시너지가 뛰어나 워모그 + 덤불 조끼 + 용의 발톱이 베스트입니다."
+    ),
+    ChampionInfo(
+      id = "Taric", name = "타릭", cost = 4, portraitUrl = champImg("Taric"),
+      traits = listOf("전쟁기계", "수호자"), role = "후반 핵심 보호막 탱커",
+      recommendedItemIds = listOf("gargoyle", "warmog", "dclaw", "vow", "redemption"),
+      itemSynergyTip = "강력한 자체 보호막과 저항력 버프로 앞라인을 오래 유지해 줍니다."
+    ),
+    ChampionInfo(
+      id = "Olaf", name = "올라프", cost = 2, portraitUrl = champImg("Olaf"),
+      traits = listOf("전쟁기계", "펜타킬"), role = "초반 전열 브루저",
+      recommendedItemIds = listOf("bt", "titan", "sterak", "sunfire"),
+      itemSynergyTip = "초반 연승 빌드업에 매우 강하며 피바라기·거인의 결의 거치대로 훌륭합니다."
+    ),
+    ChampionInfo(
+      id = "Swain", name = "스웨인", cost = 4, portraitUrl = champImg("Swain"),
+      traits = listOf("재주꾼", "전쟁기계"), role = "자가 회복 메인 탱커",
+      recommendedItemIds = listOf("warmog", "spark", "crownguard", "gargoyle", "redemption"),
+      itemSynergyTip = "체력 비례 회복 스킬 덕분에 워모그 + 크라운가드 + 이온 충격기 효율이 최상입니다."
+    ),
+    ChampionInfo(
+      id = "Yorick", name = "요릭", cost = 5, portraitUrl = champImg("Yorick"),
+      traits = listOf("펜타킬", "수호자"), role = "5코 소환형 메인 탱커",
+      recommendedItemIds = listOf("warmog", "bt", "titan", "sterak", "evenshroud"),
+      itemSynergyTip = "구울 소환으로 어그로를 분산시키며 피바라기·거인의 결의·워모그 효율이 매우 높습니다."
+    ),
+    ChampionInfo(
+      id = "Zac", name = "자크", cost = 4, portraitUrl = champImg("Zac"),
+      traits = listOf("재즈", "난동꾼"), role = "광역 에어본 메인 탱커",
+      recommendedItemIds = listOf("warmog", "sunfire", "dclaw", "bramble", "redemption"),
+      itemSynergyTip = "3회 도약하며 광역 CC와 자가 회복을 넣어 워모그 + 태양불꽃 망토가 잘 어울립니다."
+    ),
+    ChampionInfo(
+      id = "Vi", name = "바이", cost = 4, portraitUrl = champImg("Vi"),
+      traits = listOf("비치팝", "난동꾼"), role = "방깎 전열 브루저·메인 탱커",
+      recommendedItemIds = listOf("bt", "sterak", "titan", "evenshroud", "warmog"),
+      itemSynergyTip = "전열에서 방어력을 깎아 제리 딜을 극대화하며 피바라기·스테락으로 오래 버팁니다."
+    ),
+    ChampionInfo(
+      id = "Vladimir", name = "블라디미르", cost = 3, portraitUrl = champImg("Vladimir"),
+      traits = listOf("클래식", "난동꾼"), role = "흡혈 전열 탱커",
+      recommendedItemIds = listOf("warmog", "redemption", "dclaw", "gargoyle", "spark"),
+      itemSynergyTip = "최대 체력 비례 회복 덕분에 워모그 + 정령의 형상 조합 시 좀비처럼 버팁니다."
+    ),
+    ChampionInfo(
+      id = "Gwen", name = "그웬", cost = 4, portraitUrl = champImg("Gwen"),
+      traits = listOf("프론트맨", "처형자"), role = "근접 AP 지속딜 캐리",
+      recommendedItemIds = listOf("spark", "gb", "archangel", "jg", "hoj", "crownguard"),
+      itemSynergyTip = "이온 충격기(마저 파쇄) + 마법공학 총검 + 대천사의 지팡이로 앞라인을 갈아버립니다."
+    ),
+    ChampionInfo(
+      id = "Elise", name = "엘리스", cost = 3, portraitUrl = champImg("Elise"),
+      traits = listOf("프론트맨", "선봉대"), role = "단일 CC·전열 탱커",
+      recommendedItemIds = listOf("gargoyle", "sunfire", "warmog", "redemption", "vow"),
+      itemSynergyTip = "초중반 탱템 거치대이자 기절 CC로 그웬·징크스 프리딜 시간을 벌어줍니다."
+    ),
+    ChampionInfo(
+      id = "Jhin", name = "진", cost = 4, portraitUrl = champImg("Jhin"),
+      traits = listOf("클래식", "사수"), role = "초장거리 한방 폭딜 AD 캐리",
+      recommendedItemIds = listOf("ie", "lw", "db", "gs", "blue", "guardbreaker"),
+      itemSynergyTip = "무한의 대검 + 최후의 속삭임 + 죽음의 검으로 4타 한 방에 적 메인 탱커까지 삭제합니다."
+    ),
+    ChampionInfo(
+      id = "Katarina", name = "카타리나", cost = 3, portraitUrl = champImg("Katarina"),
+      traits = listOf("클래식", "처형자"), role = "근접 광역 AP 암살 캐리",
+      recommendedItemIds = listOf("hoj", "jg", "spark", "crownguard", "eon"),
+      itemSynergyTip = "정의의 손길 + 보석 건틀릿 + 이온 충격기로 적 후열까지 한 번에 정리합니다."
+    ),
+    ChampionInfo(
+      id = "Nasus", name = "나서스", cost = 4, portraitUrl = champImg("Nasus"),
+      traits = listOf("클래식", "전쟁기계"), role = "체력 흡수 메인 탱커",
+      recommendedItemIds = listOf("warmog", "titan", "bt", "gargoyle", "dclaw"),
+      itemSynergyTip = "적의 체력을 훔치는 스킬 덕분에 거인의 결의 + 워모그 + 피바라기 효율이 최상입니다."
+    ),
+    ChampionInfo(
+      id = "Samira", name = "사미라", cost = 3, portraitUrl = champImg("Samira"),
+      traits = listOf("클래식", "처형자"), role = "3성 AD 치명타 캐리",
+      recommendedItemIds = listOf("ie", "lw", "bt", "gs", "db"),
+      itemSynergyTip = "치명타 적중 시 공격 속도가 올라 무한의 대검 + 최후의 속삭임이 필수 2신기입니다."
+    ),
+    ChampionInfo(
+      id = "Gnar", name = "나르", cost = 2, portraitUrl = champImg("Gnar"),
+      traits = listOf("펜타킬", "신속타격"), role = "초반 근접 브루저",
+      recommendedItemIds = listOf("bt", "titan", "sterak", "warmog"),
+      itemSynergyTip = "변신 후 체력과 공격력이 크게 올라 초반 빌드업 성능이 매우 좋습니다."
+    ),
+    ChampionInfo(
+      id = "Senna", name = "세나", cost = 2, portraitUrl = champImg("Senna"),
+      traits = listOf("True Damage", "속사포"), role = "초반 원딜·시너지 기물",
+      recommendedItemIds = listOf("shojin", "ie", "lw", "guinsoo"),
+      itemSynergyTip = "초반 연승용 AD/마나 아이템 거치대로 활용 후 고코스트 캐리에게 넘깁니다."
+    ),
+    ChampionInfo(
+      id = "Jax", name = "잭스", cost = 2, portraitUrl = champImg("Jax"),
+      traits = listOf("신속타격", "난동꾼"), role = "근접 공속 브루저·서브 캐리",
+      recommendedItemIds = listOf("bt", "titan", "jg", "hoj", "qss"),
+      itemSynergyTip = "피바라기 + 거인의 결의 + 수은으로 근접 맞딜 최강자 역할을 합니다."
+    ),
+    ChampionInfo(
+      id = "Karthus", name = "카서스", cost = 4, portraitUrl = champImg("Karthus"),
+      traits = listOf("펜타킬", "처형자"), role = "후열 저격 광역 AP 캐리",
+      recommendedItemIds = listOf("shojin", "jg", "rabadon", "archangel", "shiv"),
+      itemSynergyTip = "체력 낮은 적 후열을 동시에 저격! 쇼진의 창 + 보석 건틀릿 + 라바돈으로 원콤을 냅니다."
+    ),
+    ChampionInfo(
+      id = "Akali", name = "아칼리", cost = 4, portraitUrl = champImg("Akali"),
+      traits = listOf("K/DA", "True Damage", "처형자"), role = "후열 암살 듀오 캐리",
+      recommendedItemIds = listOf("hoj", "ie", "bt", "eon", "titan"),
+      itemSynergyTip = "적 코너 메인 딜러를 직접 저격하며 정의의 손길 + 무한의 대검 + 밤의 끝자락이 베스트입니다."
+    ),
+    ChampionInfo(
+      id = "Viego", name = "비에고", cost = 4, portraitUrl = champImg("Viego"),
+      traits = listOf("펜타킬", "무법자"), role = "근접 AD 브루저 캐리",
+      recommendedItemIds = listOf("bt", "titan", "sterak", "eon", "hoj"),
+      itemSynergyTip = "광역 방깎과 높은 근접 딜로 카서스·아칼리와 함께 적 진형을 붕괴시킵니다."
+    ),
+    ChampionInfo(
+      id = "Sett", name = "세트", cost = 3, portraitUrl = champImg("Sett"),
+      traits = listOf("Heartsteel", "난동꾼"), role = "전열 탱커·시너지 기물",
+      recommendedItemIds = listOf("warmog", "gargoyle", "sunfire", "evenshroud"),
+      itemSynergyTip = "초중반 튼튼한 앞라인 탱커로 체력 아이템 효율이 좋습니다."
     )
   ).associateBy { it.id }
+
+  private fun autoLevelLineups(finalUnits: List<DeckUnit>): Map<Int, List<DeckUnit>> {
+    val ordered = finalUnits.sortedWith(
+      compareBy<DeckUnit>(
+        { (builtInChampions[it.championId]?.cost ?: 3) > 3 },
+        { !it.isCarry },
+        { builtInChampions[it.championId]?.cost ?: 3 }
+      )
+    )
+    return listOf(5, 6, 7, 8, 9, 10).associateWith { lv ->
+      val subset = ordered.take(lv.coerceAtMost(ordered.size))
+      subset.map { u ->
+        val cost = builtInChampions[u.championId]?.cost ?: 3
+        val adjStars = when {
+          lv <= 5 && cost >= 4 -> 1
+          lv <= 5 && u.targetStars >= 3 -> 2
+          else -> u.targetStars
+        }
+        val adjItems = if (lv <= 5) u.itemIds.take(2) else u.itemIds
+        u.copy(targetStars = adjStars, itemIds = adjItems)
+      }
+    }
+  }
 
   private val builtInDecks: List<TftDeck> = listOf(
     // 1. 사용자 첨부 스크린샷과 동일한 핵심 덱: 무법자 키아나 리롤
@@ -688,8 +850,366 @@ object TftRepository {
           DeckUnit("Sona", 3, 4, targetStars = 2, itemIds = listOf("guinsoo"))
         )
       ),
-      recommendedAugments = listOf("황금 티켓", "마나 순환", "보석 연꽃", "깃털처럼 가볍게"),
+      recommendedAugments = listOf("황금 티켓", "마나 순환", "보석 연꽃 II", "깃털처럼 가볍게"),
       guideTips = "직스에게 마나/공속 템을 먼저 주어 스킬 10회를 빠르게 채워 룰루를 해금하세요! 직스·룰루를 인접 배치하면 서로 마나·공속 버프를 무한 공급합니다."
+    ),
+
+    // 6. 재주꾼 카이사 드레이븐 (사용자 롤체지지 스크린샷 덱!)
+    TftDeck(
+      id = "trickster-kaisa-draven",
+      name = "재주꾼 카이사 드레이븐",
+      tier = DeckTier.S,
+      playstyle = "패스트 8",
+      difficulty = "보통",
+      avgPlace = "3.83",
+      teamCode = "0144120c1a252d3100TFTSet19",
+      traits = listOf("재주꾼 4", "전쟁기계 4", "처형자 2", "K/DA 2"),
+      finalUnits = listOf(
+        DeckUnit("Swain", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "gargoyle", "evenshroud")),
+        DeckUnit("Braum", 0, 2, targetStars = 2, itemIds = listOf("sunfire")),
+        DeckUnit("Alistar", 0, 4, targetStars = 2, itemIds = listOf("dclaw")),
+        DeckUnit("Olaf", 0, 1, targetStars = 2),
+        DeckUnit("Akali", 1, 5, targetStars = 2, itemIds = listOf("hoj", "eon")),
+        DeckUnit("Vayne", 3, 1, targetStars = 2),
+        DeckUnit("Draven", 3, 0, isCarry = true, targetStars = 2, itemIds = listOf("ie", "lw", "bt")),
+        DeckUnit("Kaisa", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("shojin", "ie", "gs"))
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Swain", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "gargoyle", "evenshroud")),
+          DeckUnit("Braum", 0, 2, targetStars = 2, itemIds = listOf("sunfire")),
+          DeckUnit("Alistar", 0, 4, targetStars = 2, itemIds = listOf("dclaw")),
+          DeckUnit("Olaf", 0, 1, targetStars = 2),
+          DeckUnit("Akali", 1, 5, targetStars = 2, itemIds = listOf("hoj", "eon")),
+          DeckUnit("Vayne", 3, 1, targetStars = 2),
+          DeckUnit("Draven", 3, 0, isCarry = true, targetStars = 2, itemIds = listOf("ie", "lw", "bt")),
+          DeckUnit("Kaisa", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("shojin", "ie", "gs"))
+        )
+      ),
+      recommendedAugments = listOf("보석 연꽃 II", "큰 손", "단결된 의지", "찬란한 유물"),
+      guideTips = "초반 베인·세나에 카이사 아이템을 맡겨 연승 빌드업! 4-2 8레벨 리롤로 카이사·스웨인 2성을 맞춘 뒤 드레이븐/아칼리로 듀오 캐리 완성."
+    ),
+
+    // 7. 재즈 케일 밸류 (사용자 롤체지지 스크린샷 덱!)
+    TftDeck(
+      id = "jazz-kayle-value",
+      name = "재즈 케일 밸류",
+      tier = DeckTier.S,
+      playstyle = "패스트 8~9",
+      difficulty = "보통",
+      avgPlace = "3.86",
+      teamCode = "01511c230f2b353c00TFTSet19",
+      traits = listOf("재즈 3", "신속타격 2", "수호자 2", "난동꾼 2"),
+      finalUnits = listOf(
+        DeckUnit("Zac", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "sunfire", "dclaw")),
+        DeckUnit("Yorick", 0, 4, isCarry = true, targetStars = 2, itemIds = listOf("bt", "titan", "sterak")),
+        DeckUnit("Rakan", 0, 2, targetStars = 2, itemIds = listOf("vow", "spark")),
+        DeckUnit("Neeko", 0, 5, targetStars = 2),
+        DeckUnit("Bard", 3, 1, targetStars = 2),
+        DeckUnit("MissFortune", 3, 0, targetStars = 2, itemIds = listOf("lw")),
+        DeckUnit("Kayle", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("guinsoo", "nashor", "jg")),
+        DeckUnit("Sona", 3, 5, targetStars = 2, itemIds = listOf("shojin"))
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Zac", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "sunfire", "dclaw")),
+          DeckUnit("Yorick", 0, 4, isCarry = true, targetStars = 2, itemIds = listOf("bt", "titan", "sterak")),
+          DeckUnit("Rakan", 0, 2, targetStars = 2, itemIds = listOf("vow", "spark")),
+          DeckUnit("Neeko", 0, 5, targetStars = 2),
+          DeckUnit("Bard", 3, 1, targetStars = 2),
+          DeckUnit("MissFortune", 3, 0, targetStars = 2, itemIds = listOf("lw")),
+          DeckUnit("Kayle", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("guinsoo", "nashor", "jg")),
+          DeckUnit("Sona", 3, 5, targetStars = 2, itemIds = listOf("shojin"))
+        )
+      ),
+      recommendedAugments = listOf("단결된 의지", "레벨 업!", "펌핑 업 II", "신병"),
+      guideTips = "활성화된 시너지가 많을수록 재즈 효과가 급상승합니다! 구인수+내셔 케일과 자크·요릭 앞라인으로 후반 밸류 싸움을 압도하세요."
+    ),
+
+    // 8. 이온 프론트맨 징크스·그웬
+    TftDeck(
+      id = "ionic-frontman-jinx-gwen",
+      name = "이온 프론트맨 징크스·그웬",
+      tier = DeckTier.S,
+      playstyle = "패스트 8",
+      difficulty = "보통",
+      avgPlace = "3.89",
+      teamCode = "01602a1419320e2100TFTSet19",
+      traits = listOf("프론트맨 4", "전쟁기계 2", "선봉대 2", "처형자 2"),
+      finalUnits = listOf(
+        DeckUnit("Annie", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "bramble", "dclaw")),
+        DeckUnit("Elise", 0, 2, targetStars = 2, itemIds = listOf("gargoyle", "sunfire")),
+        DeckUnit("Blitzcrank", 0, 4, targetStars = 2, itemIds = listOf("redemption")),
+        DeckUnit("Gwen", 0, 5, isCarry = true, targetStars = 2, itemIds = listOf("spark", "gb", "archangel")),
+        DeckUnit("Taric", 0, 1, targetStars = 2),
+        DeckUnit("Jinx", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("shiv", "guinsoo", "gs")),
+        DeckUnit("Aurora", 3, 5, targetStars = 2, itemIds = listOf("morello")),
+        DeckUnit("Sona", 3, 0, targetStars = 2)
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Annie", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "bramble", "dclaw")),
+          DeckUnit("Elise", 0, 2, targetStars = 2, itemIds = listOf("gargoyle", "sunfire")),
+          DeckUnit("Blitzcrank", 0, 4, targetStars = 2, itemIds = listOf("redemption")),
+          DeckUnit("Gwen", 0, 5, isCarry = true, targetStars = 2, itemIds = listOf("spark", "gb", "archangel")),
+          DeckUnit("Taric", 0, 1, targetStars = 2),
+          DeckUnit("Jinx", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("shiv", "guinsoo", "gs")),
+          DeckUnit("Aurora", 3, 5, targetStars = 2, itemIds = listOf("morello")),
+          DeckUnit("Sona", 3, 0, targetStars = 2)
+        )
+      ),
+      recommendedAugments = listOf("보석 연꽃 III", "천상의 축복 II", "마나 순환", "찬란한 유물"),
+      guideTips = "이온 충격기와 공허의 지팡이로 적 마저를 녹이고, 그웬(근접 AP)과 징크스(후열 지속딜)가 동시에 녹이는 2원화 캐리 덱입니다."
+    ),
+
+    // 9. 고밸류 바이 제리
+    TftDeck(
+      id = "highvalue-vi-zeri",
+      name = "고밸류 바이 제리",
+      tier = DeckTier.A,
+      playstyle = "패스트 8~9",
+      difficulty = "어려움",
+      avgPlace = "3.97",
+      teamCode = "01731d2c1522390b00TFTSet19",
+      traits = listOf("비치팝 4", "난동꾼 4", "속사포 2", "전쟁기계 2"),
+      finalUnits = listOf(
+        DeckUnit("Vi", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("bt", "sterak", "evenshroud")),
+        DeckUnit("Nautilus", 0, 2, targetStars = 2, itemIds = listOf("warmog", "vow")),
+        DeckUnit("Vladimir", 0, 4, targetStars = 2, itemIds = listOf("redemption")),
+        DeckUnit("Zac", 0, 5, targetStars = 2, itemIds = listOf("sunfire")),
+        DeckUnit("Sett", 0, 1, targetStars = 2),
+        DeckUnit("Ashe", 3, 1, targetStars = 2),
+        DeckUnit("Jinx", 3, 0, targetStars = 2, itemIds = listOf("lw")),
+        DeckUnit("Zeri", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("guinsoo", "ie", "qss"))
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Vi", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("bt", "sterak", "evenshroud")),
+          DeckUnit("Nautilus", 0, 2, targetStars = 2, itemIds = listOf("warmog", "vow")),
+          DeckUnit("Vladimir", 0, 4, targetStars = 2, itemIds = listOf("redemption")),
+          DeckUnit("Zac", 0, 5, targetStars = 2, itemIds = listOf("sunfire")),
+          DeckUnit("Sett", 0, 1, targetStars = 2),
+          DeckUnit("Ashe", 3, 1, targetStars = 2),
+          DeckUnit("Jinx", 3, 0, targetStars = 2, itemIds = listOf("lw")),
+          DeckUnit("Zeri", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("guinsoo", "ie", "qss"))
+        )
+      ),
+      recommendedAugments = listOf("헤지펀드", "레벨 업!", "펌핑 업 II", "부익부"),
+      guideTips = "바이의 전열 방깎과 난동꾼 체력 앞라인으로 시간을 벌고, 수은+구인수 제리가 CC 없이 후반 한타를 정리합니다."
+    ),
+
+    // 10. 클래식 진 템포
+    TftDeck(
+      id = "classical-jhin-tempo",
+      name = "클래식 진 템포",
+      tier = DeckTier.A,
+      playstyle = "패스트 8",
+      difficulty = "보통",
+      avgPlace = "4.02",
+      teamCode = "018120182e36110a00TFTSet19",
+      traits = listOf("클래식 5", "전쟁기계 2", "처형자 2", "사수 2"),
+      finalUnits = listOf(
+        DeckUnit("Nasus", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "titan", "bt")),
+        DeckUnit("Vladimir", 0, 2, targetStars = 2, itemIds = listOf("redemption", "sunfire")),
+        DeckUnit("Taric", 0, 4, targetStars = 2, itemIds = listOf("gargoyle")),
+        DeckUnit("Katarina", 0, 5, targetStars = 2, itemIds = listOf("hoj", "jg")),
+        DeckUnit("Annie", 0, 1, targetStars = 2),
+        DeckUnit("Samira", 3, 1, targetStars = 2, itemIds = listOf("lw")),
+        DeckUnit("Ashe", 3, 0, targetStars = 2),
+        DeckUnit("Jhin", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("ie", "db", "gs"))
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Nasus", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "titan", "bt")),
+          DeckUnit("Vladimir", 0, 2, targetStars = 2, itemIds = listOf("redemption", "sunfire")),
+          DeckUnit("Taric", 0, 4, targetStars = 2, itemIds = listOf("gargoyle")),
+          DeckUnit("Katarina", 0, 5, targetStars = 2, itemIds = listOf("hoj", "jg")),
+          DeckUnit("Annie", 0, 1, targetStars = 2),
+          DeckUnit("Samira", 3, 1, targetStars = 2, itemIds = listOf("lw")),
+          DeckUnit("Ashe", 3, 0, targetStars = 2),
+          DeckUnit("Jhin", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("ie", "db", "gs"))
+        )
+      ),
+      recommendedAugments = listOf("판도라의 아이템 II", "큰 손", "최후의 저항", "재생의 바람"),
+      guideTips = "사미라에 진 아이템을 맡겨 중반 체력을 지키다가 8레벨 진·나서스 2성 전환! 진을 적 메인 탱커 대각선에 배치하세요."
+    ),
+
+    // 11. 신속타격 케일·잭스 리롤
+    TftDeck(
+      id = "swiftstriker-kayle-jax",
+      name = "신속타격 케일·잭스 리롤",
+      tier = DeckTier.A,
+      playstyle = "6~7렙 리롤",
+      difficulty = "쉬움",
+      avgPlace = "4.07",
+      teamCode = "0192152f1c0e283300TFTSet19",
+      traits = listOf("신속타격 4", "펜타킬 3", "난동꾼 2", "수호자 2"),
+      finalUnits = listOf(
+        DeckUnit("Jax", 0, 3, isCarry = true, targetStars = 3, itemIds = listOf("bt", "titan", "qss")),
+        DeckUnit("Gnar", 0, 2, targetStars = 3, itemIds = listOf("sterak", "warmog")),
+        DeckUnit("Mordekaiser", 0, 4, targetStars = 2, itemIds = listOf("sunfire", "evenshroud")),
+        DeckUnit("Yorick", 0, 5, targetStars = 2),
+        DeckUnit("Sett", 0, 1, targetStars = 2),
+        DeckUnit("Ashe", 3, 0, targetStars = 2, itemIds = listOf("lw")),
+        DeckUnit("Kayle", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("guinsoo", "nashor", "gb")),
+        DeckUnit("Senna", 3, 5, targetStars = 2)
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Jax", 0, 3, isCarry = true, targetStars = 3, itemIds = listOf("bt", "titan", "qss")),
+          DeckUnit("Gnar", 0, 2, targetStars = 3, itemIds = listOf("sterak", "warmog")),
+          DeckUnit("Mordekaiser", 0, 4, targetStars = 2, itemIds = listOf("sunfire", "evenshroud")),
+          DeckUnit("Yorick", 0, 5, targetStars = 2),
+          DeckUnit("Sett", 0, 1, targetStars = 2),
+          DeckUnit("Ashe", 3, 0, targetStars = 2, itemIds = listOf("lw")),
+          DeckUnit("Kayle", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("guinsoo", "nashor", "gb")),
+          DeckUnit("Senna", 3, 5, targetStars = 2)
+        )
+      ),
+      recommendedAugments = listOf("별이 빛나는 밤", "깃털처럼 가볍게", "천상의 축복 II", "펌핑 업 II"),
+      guideTips = "6레벨 리롤로 잭스·나르 3성작을 노리면서 후반 케일에 구인수+내셔를 쥐어주면 앞뒤 밸런스가 완벽해집니다."
+    ),
+
+    // 12. 펜타킬 카서스·아칼리
+    TftDeck(
+      id = "pentakill-karthus-akali",
+      name = "펜타킬 카서스·아칼리",
+      tier = DeckTier.A,
+      playstyle = "패스트 8",
+      difficulty = "보통",
+      avgPlace = "4.09",
+      teamCode = "01a529172d331f0c00TFTSet19",
+      traits = listOf("펜타킬 5", "처형자 4", "수호자 2", "무법자 2"),
+      finalUnits = listOf(
+        DeckUnit("Mordekaiser", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "crownguard", "spark")),
+        DeckUnit("Yorick", 0, 4, targetStars = 2, itemIds = listOf("evenshroud", "dclaw")),
+        DeckUnit("Viego", 0, 2, isCarry = true, targetStars = 2, itemIds = listOf("bt", "titan", "sterak")),
+        DeckUnit("Olaf", 0, 1, targetStars = 2),
+        DeckUnit("Gnar", 0, 5, targetStars = 2),
+        DeckUnit("Akali", 1, 6, isCarry = true, targetStars = 2, itemIds = listOf("hoj", "ie", "eon")),
+        DeckUnit("Kayle", 3, 0, targetStars = 2),
+        DeckUnit("Karthus", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("shojin", "jg", "rabadon"))
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Mordekaiser", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "crownguard", "spark")),
+          DeckUnit("Yorick", 0, 4, targetStars = 2, itemIds = listOf("evenshroud", "dclaw")),
+          DeckUnit("Viego", 0, 2, isCarry = true, targetStars = 2, itemIds = listOf("bt", "titan", "sterak")),
+          DeckUnit("Olaf", 0, 1, targetStars = 2),
+          DeckUnit("Gnar", 0, 5, targetStars = 2),
+          DeckUnit("Akali", 1, 6, isCarry = true, targetStars = 2, itemIds = listOf("hoj", "ie", "eon")),
+          DeckUnit("Kayle", 3, 0, targetStars = 2),
+          DeckUnit("Karthus", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("shojin", "jg", "rabadon"))
+        )
+      ),
+      recommendedAugments = listOf("보석 연꽃 II", "흡혈의 활력", "마나 순환", "신병"),
+      guideTips = "아칼리가 적 원딜 체력을 깎으면 카서스 궁극기가 정확히 마무리하는 최강 암살 콤보! 모데카이저 이온 충격기 필수."
+    ),
+
+    // 13. K/DA 아리·아칼리 듀오
+    TftDeck(
+      id = "kda-ahri-akali-duo",
+      name = "K/DA 아리·아칼리 듀오",
+      tier = DeckTier.A,
+      playstyle = "패스트 8",
+      difficulty = "보통",
+      avgPlace = "4.12",
+      teamCode = "01b41e21092a341800TFTSet19",
+      traits = listOf("K/DA 7", "주문술사 2", "수호자 2", "처형자 2"),
+      finalUnits = listOf(
+        DeckUnit("Neeko", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "gargoyle", "spark")),
+        DeckUnit("Ekko", 0, 2, targetStars = 2, itemIds = listOf("sunfire", "vow")),
+        DeckUnit("Evelynn", 0, 4, targetStars = 2, itemIds = listOf("gb")),
+        DeckUnit("Akali", 1, 5, isCarry = true, targetStars = 2, itemIds = listOf("hoj", "ie", "bt")),
+        DeckUnit("Seraphine", 3, 1, targetStars = 2, itemIds = listOf("morello")),
+        DeckUnit("Kaisa", 3, 0, targetStars = 2, itemIds = listOf("lw")),
+        DeckUnit("Ahri", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("blue", "nashor", "jg")),
+        DeckUnit("Aurora", 3, 5, targetStars = 2, itemIds = listOf("shiv"))
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Neeko", 0, 3, isCarry = true, targetStars = 2, itemIds = listOf("warmog", "gargoyle", "spark")),
+          DeckUnit("Ekko", 0, 2, targetStars = 2, itemIds = listOf("sunfire", "vow")),
+          DeckUnit("Evelynn", 0, 4, targetStars = 2, itemIds = listOf("gb")),
+          DeckUnit("Akali", 1, 5, isCarry = true, targetStars = 2, itemIds = listOf("hoj", "ie", "bt")),
+          DeckUnit("Seraphine", 3, 1, targetStars = 2, itemIds = listOf("morello")),
+          DeckUnit("Kaisa", 3, 0, targetStars = 2, itemIds = listOf("lw")),
+          DeckUnit("Ahri", 3, 6, isCarry = true, targetStars = 2, itemIds = listOf("blue", "nashor", "jg")),
+          DeckUnit("Aurora", 3, 5, targetStars = 2, itemIds = listOf("shiv"))
+        )
+      ),
+      recommendedAugments = listOf("보석 연꽃 II", "판도라의 대기석", "마나 순환", "찬란한 유물"),
+      guideTips = "K/DA 전용 발판 위에 핵심 기물(아리·아칼리·니코)을 꼭 올려 체력·공격력·주문력 2배 보너스를 받으세요!"
+    ),
+
+    // 14. 주문술사 말자하 리롤
+    TftDeck(
+      id = "spellweaver-malzahar-reroll",
+      name = "주문술사 말자하 리롤",
+      tier = DeckTier.B,
+      playstyle = "7렙 리롤",
+      difficulty = "쉬움",
+      avgPlace = "4.24",
+      teamCode = "01c31926220f311d00TFTSet19",
+      traits = listOf("주문술사 5", "선봉대 2", "현혹술사 2", "K/DA 3"),
+      finalUnits = listOf(
+        DeckUnit("Ekko", 0, 3, isCarry = true, targetStars = 3, itemIds = listOf("warmog", "gargoyle", "spark")),
+        DeckUnit("Gragas", 0, 2, targetStars = 2, itemIds = listOf("sunfire", "redemption")),
+        DeckUnit("Annie", 0, 4, targetStars = 2, itemIds = listOf("dclaw")),
+        DeckUnit("Blitzcrank", 0, 5, targetStars = 2),
+        DeckUnit("Seraphine", 3, 0, targetStars = 2),
+        DeckUnit("Lulu", 3, 1, targetStars = 2, itemIds = listOf("shojin")),
+        DeckUnit("Malzahar", 3, 6, isCarry = true, targetStars = 3, itemIds = listOf("blue", "morello", "shiv")),
+        DeckUnit("Aurora", 3, 5, targetStars = 2, itemIds = listOf("rabadon"))
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Ekko", 0, 3, isCarry = true, targetStars = 3, itemIds = listOf("warmog", "gargoyle", "spark")),
+          DeckUnit("Gragas", 0, 2, targetStars = 2, itemIds = listOf("sunfire", "redemption")),
+          DeckUnit("Annie", 0, 4, targetStars = 2, itemIds = listOf("dclaw")),
+          DeckUnit("Blitzcrank", 0, 5, targetStars = 2),
+          DeckUnit("Seraphine", 3, 0, targetStars = 2),
+          DeckUnit("Lulu", 3, 1, targetStars = 2, itemIds = listOf("shojin")),
+          DeckUnit("Malzahar", 3, 6, isCarry = true, targetStars = 3, itemIds = listOf("blue", "morello", "shiv")),
+          DeckUnit("Aurora", 3, 5, targetStars = 2, itemIds = listOf("rabadon"))
+        )
+      ),
+      recommendedAugments = listOf("프리즘 티켓", "영웅 꾸러미", "마나 순환", "재생의 바람"),
+      guideTips = "7레벨 슬로우 리롤로 말자하·에코 3성작! 말자하 도트 대미지가 전이되므로 앞라인이 오래 버틸수록 1등 확률이 올라갑니다."
+    ),
+
+    // 15. 처형자 사미라·카타리나 리롤
+    TftDeck(
+      id = "executioner-samira-katarina",
+      name = "처형자 사미라·카타리나 리롤",
+      tier = DeckTier.B,
+      playstyle = "7렙 리롤",
+      difficulty = "보통",
+      avgPlace = "4.27",
+      teamCode = "01d22b181e30240b00TFTSet19",
+      traits = listOf("처형자 4", "클래식 3", "난동꾼 2", "무법자 2"),
+      finalUnits = listOf(
+        DeckUnit("Sett", 0, 3, isCarry = true, targetStars = 3, itemIds = listOf("warmog", "gargoyle", "evenshroud")),
+        DeckUnit("Vladimir", 0, 2, targetStars = 2, itemIds = listOf("sunfire")),
+        DeckUnit("Katarina", 0, 4, isCarry = true, targetStars = 3, itemIds = listOf("hoj", "jg", "spark")),
+        DeckUnit("Akali", 1, 5, targetStars = 2, itemIds = listOf("eon", "bt")),
+        DeckUnit("Graves", 2, 1, targetStars = 2, itemIds = listOf("tg")),
+        DeckUnit("Samira", 3, 6, isCarry = true, targetStars = 3, itemIds = listOf("ie", "lw", "gs")),
+        DeckUnit("Karthus", 3, 0, targetStars = 2, itemIds = listOf("shojin"))
+      ),
+      levelLineups = autoLevelLineups(
+        listOf(
+          DeckUnit("Sett", 0, 3, isCarry = true, targetStars = 3, itemIds = listOf("warmog", "gargoyle", "evenshroud")),
+          DeckUnit("Vladimir", 0, 2, targetStars = 2, itemIds = listOf("sunfire")),
+          DeckUnit("Katarina", 0, 4, isCarry = true, targetStars = 3, itemIds = listOf("hoj", "jg", "spark")),
+          DeckUnit("Akali", 1, 5, targetStars = 2, itemIds = listOf("eon", "bt")),
+          DeckUnit("Graves", 2, 1, targetStars = 2, itemIds = listOf("tg")),
+          DeckUnit("Samira", 3, 6, isCarry = true, targetStars = 3, itemIds = listOf("ie", "lw", "gs")),
+          DeckUnit("Karthus", 3, 0, targetStars = 2, itemIds = listOf("shojin"))
+        )
+      ),
+      recommendedAugments = listOf("영웅 꾸러미", "보석 연꽃 II", "흡혈의 활력", "판도라의 대기석"),
+      guideTips = "7레벨에서 사미라·카타리나·세트 3성 동시 리롤! 4처형자의 높은 치명타 효율로 중반 피관리가 매우 강력합니다."
     )
   )
 

@@ -1,5 +1,6 @@
 package com.tftoverlay.app.data
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 enum class DeckTier(val label: String) {
@@ -14,6 +15,7 @@ enum class AugmentGrade(val label: String, val colorHex: Long) {
   PRISMATIC("프리즘", 0xFFC084FC)
 }
 
+@Immutable
 data class AugmentInfo(
   val id: String,
   val name: String,
@@ -34,6 +36,7 @@ enum class PanelSize(val label: String, val widthDp: Int, val heightDp: Int) {
 /**
  * 챔피언 도감 정보: 초상화, 추천 아이템, 해금 조건 포함.
  */
+@Immutable
 data class ChampionInfo(
   val id: String,
   val name: String,
@@ -51,6 +54,7 @@ data class ChampionInfo(
 /**
  * 덱 또는 특정 레벨 배치도에 올라가는 챔피언 슬롯.
  */
+@Immutable
 data class DeckUnit(
   val championId: String,
   val row: Int, // 0 = 1열 전방(상단), 3 = 4열 후방(하단)
@@ -60,6 +64,7 @@ data class DeckUnit(
   val itemIds: List<String> = emptyList()
 )
 
+@Immutable
 data class TftDeck(
   val id: String,
   val name: String,
@@ -75,6 +80,7 @@ data class TftDeck(
   val guideTips: String
 )
 
+@Immutable
 data class ItemComponent(
   val id: String,
   val name: String,
@@ -84,6 +90,7 @@ data class ItemComponent(
   val iconUrl: String
 )
 
+@Immutable
 data class CompletedItem(
   val id: String,
   val name: String,
@@ -94,6 +101,7 @@ data class CompletedItem(
   val iconUrl: String
 )
 
+@Immutable
 data class LevelOdds(
   val level: Int,
   val xpToNext: String,
@@ -101,6 +109,7 @@ data class LevelOdds(
   val timingHint: String
 )
 
+@Immutable
 data class OverlaySettings(
   val opacity: Float = 0.92f,
   val panelSize: PanelSize = PanelSize.MEDIUM,
