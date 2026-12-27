@@ -422,7 +422,7 @@ private fun DecksTab(
   var query by remember { mutableStateOf("") }
   var selectedTier by remember { mutableStateOf<DeckTier?>(null) }
   val deckVersion by com.tftoverlay.app.overlay.OverlayStateStore.deckDataVersion.collectAsState()
-  var expandedDeckId by remember(deckVersion) { mutableStateOf(pinnedDeckId ?: TftRepository.decks.firstOrNull()?.id) }
+  var expandedDeckId by remember(deckVersion) { mutableStateOf<String?>(null) }
 
   val filteredDecks = remember(query, selectedTier, pinnedDeckId, deckVersion) {
     TftRepository.decks

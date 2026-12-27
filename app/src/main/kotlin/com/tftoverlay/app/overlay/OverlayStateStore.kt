@@ -21,7 +21,7 @@ object OverlayStateStore {
   private val _isExpanded = MutableStateFlow(false)
   val isExpanded: StateFlow<Boolean> = _isExpanded.asStateFlow()
 
-  private val _pinnedDeckId = MutableStateFlow<String?>(TftRepository.decks.firstOrNull()?.id)
+  private val _pinnedDeckId = MutableStateFlow<String?>(null)
   val pinnedDeckId: StateFlow<String?> = _pinnedDeckId.asStateFlow()
 
   private val _settings = MutableStateFlow(OverlaySettings())
@@ -57,8 +57,8 @@ object OverlayStateStore {
     val savedIcon = LocalPrefsStore.loadCustomIconPath(context)
     _customIconPath.value = savedIcon?.takeIf { File(it).exists() }
     _customIconVersion.value = LocalPrefsStore.loadCustomIconVersion(context)
-    if (_pinnedDeckId.value == null || TftRepository.decks.none { it.id == _pinnedDeckId.value }) {
-      _pinnedDeckId.value = TftRepository.decks.firstOrNull()?.id
+    if (_pinnedDeckId.value != null && TftRepository.decks.none { it.id == _pinnedDeckId.value }) {
+      _pinnedDeckId.value = null
     }
   }
 
