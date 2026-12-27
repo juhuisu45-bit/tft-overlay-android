@@ -685,6 +685,44 @@ object TftRepository {
     )
   )
 
+  val augments: List<AugmentInfo> = listOf(
+    // 프리즘 (Prismatic)
+    AugmentInfo("prismatic_ticket", "프리즘 티켓", DeckTier.S, AugmentGrade.PRISMATIC, "3.81", "리롤", "상점을 새로고침할 때마다 45% 확률로 무료 리롤 획득", "키아나·애쉬·베인 같은 2~3코 리롤 덱에서 1티어 필수 증강"),
+    AugmentInfo("level_up", "레벨 업!", DeckTier.S, AugmentGrade.PRISMATIC, "3.84", "경제", "경험치 구매 시 추가 경험치 획득 + 즉시 경험치 제공", "패스트 8 / 패스트 9 밸류 덱(아리·오로라) 진입 시 최상급"),
+    AugmentInfo("new_recruit", "신병", DeckTier.S, AugmentGrade.PRISMATIC, "3.87", "전투", "최대 팀 크기 +1 및 챔피언 복제기 획득", "어느 덱에서도 시너지 1단계 업 + 밸류 상승으로 무조건 1티어"),
+    AugmentInfo("jeweled_lotus_3", "보석 연꽃 III", DeckTier.S, AugmentGrade.PRISMATIC, "3.90", "전투", "아군 스킬에 치명타 적용 + 높은 치명타 확률 부여", "보석 건틀릿/무한의 대검 자리를 딜템으로 대체 가능"),
+    AugmentInfo("radiant_relics", "찬란한 유물", DeckTier.S, AugmentGrade.PRISMATIC, "3.92", "아이템", "찬란한 아이템 5종 중 1개 선택 + 자석 제거기 획득", "메인 캐리(키아나·애쉬·아리)에 찬란한 코어템 장착 시 폭발력 극대화"),
+    AugmentInfo("hedge_fund", "헤지펀드", DeckTier.A, AugmentGrade.PRISMATIC, "4.06", "경제", "골드 대량 획득 및 최대 이자 한도 10골드로 증가", "2-1에 집고 5연패 또는 연승으로 100골드 이자 굴려 패스트 9"),
+    AugmentInfo("pandoras_items_3", "판도라의 아이템 III", DeckTier.A, AugmentGrade.PRISMATIC, "4.12", "아이템", "찬란한 아이템 1개 획득 + 매 라운드 대기석 아이템 무작위 변환", "특정 3신기 의존도가 높은 캐리 덱에서 안정성 보장"),
+    AugmentInfo("golden_egg", "황금 알", DeckTier.A, AugmentGrade.PRISMATIC, "4.14", "경제", "11턴 후 부화하는 황금 알 획득 (승리 시 턴 1 추가 감소)", "4-2 시점 체력 65+ 연승 중일 때 선택하면 1등 포텐셜 최상"),
+    AugmentInfo("final_reserves", "최후의 저항", DeckTier.A, AugmentGrade.PRISMATIC, "4.18", "전투", "탈락 위기 1회 생존 + 체력/스탯 영구 대폭 상승", "체력 낮은 상태에서 순방 및 역전 우승 노릴 때 강력"),
+    AugmentInfo("march_of_progress", "진보의 행진", DeckTier.B, AugmentGrade.PRISMATIC, "4.32", "리롤", "레벨업 구매 불가 대신 매 라운드 무료 경험치 지속 획득", "3코 3성 리롤 덱에서 골드를 전부 리롤에 투자할 때 유용"),
+
+    // 골드 (Gold)
+    AugmentInfo("starry_night", "별이 빛나는 밤", DeckTier.S, AugmentGrade.GOLD, "3.85", "리롤", "상점에 1·2코스트 기물이 2성으로 등장할 확률 대폭 증가", "무법자 키아나·비치팝 애쉬·베인 리롤 덱의 최고 효자 증강"),
+    AugmentInfo("heroic_grab_bag", "영웅 꾸러미", DeckTier.S, AugmentGrade.GOLD, "3.89", "리롤", "하급 챔피언 복제기 2개 + 골드 획득", "2~3코 캐리 3성작 타이밍을 1스테이지 앞당겨 연승 굳히기"),
+    AugmentInfo("vampiric_vitality", "흡혈의 활력", DeckTier.S, AugmentGrade.GOLD, "3.91", "전투", "적에게 입힌 피해의 일부만큼 전략가 체력 회복 + 아군 흡혈", "근접 캐리(키아나·이블린) 덱에서 생존력과 순방률 동시 상승"),
+    AugmentInfo("celestial_blessing_2", "천상의 축복 II", DeckTier.S, AugmentGrade.GOLD, "3.94", "전투", "아군 모든 피해 흡혈 증가 + 초과 회복량 보호막 전환", "흡혈 템을 아끼고 딜템 3신기 올릴 수 있는 만능 전투 증강"),
+    AugmentInfo("jeweled_lotus_2", "보석 연꽃 II", DeckTier.S, AugmentGrade.GOLD, "3.96", "전투", "아군 스킬 치명타 적용 + 치명타 확률 증가", "AP·AD 가리지 않고 팀 전체 화력 대폭 상승"),
+    AugmentInfo("pumping_up_2", "펌핑 업 II", DeckTier.A, AugmentGrade.GOLD, "4.05", "전투", "즉시 공속 증가 + 매 라운드마다 추가 공속 영구 누적", "애쉬·베인·제리 같은 구인수 공속 캐리 덱에 찰떡궁합"),
+    AugmentInfo("united_resistance", "단결된 의지", DeckTier.A, AugmentGrade.GOLD, "4.08", "전투", "활성화된 시너지 수마다 아군 공격력·주문력·방마저 증가", "재즈/밸류처럼 시너지를 많이 켜는 덱일수록 효율 극대화"),
+    AugmentInfo("mana_flow", "마나 순환", DeckTier.A, AugmentGrade.GOLD, "4.10", "전투", "후열 배치 아군 매 초 추가 마나 회복", "아리·오로라·직스·룰루 주문술사 덱에서 스킬 회전 가속"),
+    AugmentInfo("pandoras_items_2", "판도라의 아이템 II", DeckTier.A, AugmentGrade.GOLD, "4.13", "아이템", "완성 아이템 1개 + 매 라운드 대기석 아이템 변환", "재료 아이템이 심하게 꼬였을 때 완벽한 구제 수단"),
+    AugmentInfo("rich_get_richer", "부익부", DeckTier.A, AugmentGrade.GOLD, "4.15", "경제", "즉시 골드 획득 + 최대 이자 한도 7골드로 증가", "2-1에 집어 70골드 이자로 패스트 8·9 안정 진입"),
+    AugmentInfo("patient_study", "인내심 학습", DeckTier.A, AugmentGrade.GOLD, "4.16", "경제", "전투 승리 시 +2 XP, 패배 시 +3 XP 획득", "초반 연패 빌드업하면서 레벨업 골드 크게 절약"),
+    AugmentInfo("big_grab_bag", "큰 손", DeckTier.A, AugmentGrade.GOLD, "4.19", "아이템", "무작위 조합 아이템 3개 + 골드 + 재조합기 획득", "아이템 개수가 부족한 라운드에 바로 파워 스파이크"),
+    AugmentInfo("second_wind", "재생의 바람", DeckTier.B, AugmentGrade.GOLD, "4.29", "전투", "전투 시작 10초 후 아군 전체가 잃은 체력의 40% 회복", "탱커 비중이 높은 전쟁기계/선봉대 조합에서 효율적"),
+
+    // 실버 (Silver)
+    AugmentInfo("pandoras_bench", "판도라의 대기석", DeckTier.S, AugmentGrade.SILVER, "3.92", "리롤", "매 라운드 대기석 오른쪽 3칸 기물이 같은 코스트로 무작위 변환", "3코·4코 3성작 및 핵심 5코 찾기에 실버 최강 효율"),
+    AugmentInfo("pandoras_items_1", "판도라의 아이템 I", DeckTier.S, AugmentGrade.SILVER, "3.95", "아이템", "조합 아이템 1개 + 매 라운드 대기석 아이템 변환", "실버 등급에서 3신기 완성 보장하는 S티어 픽"),
+    AugmentInfo("item_grab_bag_1", "아이템 꾸러미 I", DeckTier.S, AugmentGrade.SILVER, "3.98", "아이템", "무작위 완성 아이템 1개 + 재조합기 획득", "초반 템포 연승 잡기에 가장 무난하고 강력한 실버 증강"),
+    AugmentInfo("tiny_titans", "작은 거인", DeckTier.A, AugmentGrade.SILVER, "4.07", "경제", "전략가 체력 +30 회복 및 최대 체력 증가 + 이동 속도 증가", "연패 코인 타거나 후반 한 턴 더 버텨 순방 굳히기 최고"),
+    AugmentInfo("featherweights", "깃털처럼 가볍게", DeckTier.A, AugmentGrade.SILVER, "4.11", "전투", "1·2코스트 아군 공격 속도 및 이동 속도 대폭 증가", "키아나·애쉬·직스·베인 등 1~2코 리롤 덱 전용 꿀증강"),
+    AugmentInfo("silver_ticket", "은빛 티켓", DeckTier.A, AugmentGrade.SILVER, "4.14", "리롤", "상점 4회 새로고침마다 1회 무료 새로고침 획득", "리롤 덱에서 골드 절약 효과가 매우 큼"),
+    AugmentInfo("ascension", "초월", DeckTier.B, AugmentGrade.SILVER, "4.28", "전투", "전투 시작 15초 후 아군 피해량 45% 증가", "전열이 단단한 전쟁기계·선봉대 조합에서 후반 역전용")
+  )
+
   val levelOddsTable: List<LevelOdds> = listOf(
     LevelOdds(2, "2 XP", listOf(100, 0, 0, 0, 0), "초반 빌드업"),
     LevelOdds(3, "6 XP", listOf(75, 25, 0, 0, 0), "1코 리롤 구간"),

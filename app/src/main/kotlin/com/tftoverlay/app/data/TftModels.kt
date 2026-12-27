@@ -8,6 +8,23 @@ enum class DeckTier(val label: String) {
   B("B")
 }
 
+enum class AugmentGrade(val label: String, val colorHex: Long) {
+  SILVER("실버", 0xFF94A3B8),
+  GOLD("골드", 0xFFEAB308),
+  PRISMATIC("프리즘", 0xFFC084FC)
+}
+
+data class AugmentInfo(
+  val id: String,
+  val name: String,
+  val tier: DeckTier,
+  val grade: AugmentGrade,
+  val avgPlace: String,
+  val category: String, // 전투, 리롤, 경제, 아이템
+  val description: String,
+  val tip: String
+)
+
 enum class PanelSize(val label: String, val widthDp: Int, val heightDp: Int) {
   COMPACT("컴팩트", 336, 460),
   MEDIUM("표준", 374, 530),

@@ -1,7 +1,9 @@
 package com.tftoverlay.app.data
 
 import com.tftoverlay.app.sync.MetaSyncScheduler
+import com.tftoverlay.app.util.KoreanSearch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -100,5 +102,15 @@ class TftRepositoryTest {
     } finally {
       TftRepository.clearRemoteOverrides()
     }
+  }
+
+  @Test
+  fun koreanChoseongSearch_matchesDecksAndAugments() {
+    assertTrue(KoreanSearch.matches("무법자 키아나 리롤", "ㅋㅇㄴ"))
+    assertTrue(KoreanSearch.matches("무법자 키아나 리롤", "ㅁㅂㅈ"))
+    assertTrue(KoreanSearch.matches("별이 빛나는 밤", "ㅂㅇㅂㄴ"))
+    assertTrue(KoreanSearch.matches("프리즘 티켓", "ㅍㄹㅈ"))
+    assertFalse(KoreanSearch.matches("무법자 키아나 리롤", "ㅇㅅ"))
+    assertTrue(TftRepository.augments.size >= 25)
   }
 }

@@ -72,6 +72,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import java.io.File
+import com.tftoverlay.app.data.AugmentGrade
+import com.tftoverlay.app.data.AugmentInfo
 import com.tftoverlay.app.data.ChampionInfo
 import com.tftoverlay.app.data.DeckTier
 import com.tftoverlay.app.data.DeckUnit
@@ -79,6 +81,7 @@ import com.tftoverlay.app.data.OverlaySettings
 import com.tftoverlay.app.data.ScreenScanResult
 import com.tftoverlay.app.data.TftDeck
 import com.tftoverlay.app.data.TftRepository
+import com.tftoverlay.app.util.KoreanSearch
 import com.tftoverlay.app.ui.theme.Cost1Color
 import com.tftoverlay.app.ui.theme.Cost2Color
 import com.tftoverlay.app.ui.theme.Cost3Color
@@ -248,7 +251,7 @@ fun OverlayPanelContent(
 ) {
   var selectedTab by remember { mutableIntStateOf(0) }
   var inspectedChampion by remember { mutableStateOf<ChampionInfo?>(null) }
-  val tabs = listOf("추천 덱", "아이템", "확률표", "스마트인식")
+  val tabs = listOf("추천 덱", "아이템", "증강", "확률표", "스캔")
 
   val containerModifier = if (embeddedMode) {
     Modifier
@@ -339,13 +342,13 @@ fun OverlayPanelContent(
           }
         }
 
-        // 4개 탭 바
+        // 5개 탭 바
         Row(
           modifier = Modifier
             .fillMaxWidth()
             .background(HextechSurface)
             .padding(horizontal = 6.dp, vertical = 4.dp),
-          horizontalArrangement = Arrangement.spacedBy(4.dp)
+          horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
           tabs.forEachIndexed { idx, label ->
             val active = selectedTab == idx
@@ -361,7 +364,7 @@ fun OverlayPanelContent(
               Text(
                 text = label,
                 color = if (active) HextechBg else TextSecondary,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
                 maxLines = 1
               )
@@ -383,8 +386,9 @@ fun OverlayPanelContent(
               onChampionClick = { inspectedChampion = it }
             )
             1 -> ItemsTab(pinnedDeckId = pinnedDeckId)
-            2 -> OddsTab()
-            3 -> SmartScanTab(
+            2 -> AugmentsTab(pinnedDeckId = pinnedDeckId)
+            3 -> OddsTab()
+            4 -> SmartScanTab(
               settings = settings,
               hasMediaProjection = hasMediaProjection,
               scanResult = scanResult,
@@ -424,10 +428,10 @@ private fun DecksTab(
         val matchesTier = selectedTier == null || deck.tier == selectedTier
         val q = query.trim()
         val matchesQuery = q.isEmpty() ||
-          deck.name.contains(q, ignoreCase = true) ||
-          deck.traits.any { it.contains(q, ignoreCase = true) } ||
+          KoreanSearch.matches(deck.name, q) ||
+          deck.traits.any { KoreanSearch.matches(it, q) } ||
           deck.finalUnits.any { u ->
-            TftRepository.findChampion(u.championId)?.name?.contains(q, ignoreCase = true) == true
+            TftRepository.findChampion(u.championId)?.let { KoreanSearch.matches(it.name, q) } == true
           }
         matchesTier && matchesQuery
       }
@@ -459,7 +463,7 @@ private fun DecksTab(
         Spacer(modifier = Modifier.width(6.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
           if (query.isEmpty()) {
-            Text("덱·챔피언·시너지 검색", fontSize = 11.sp, color = TextMuted)
+            Text("덱·챔피언·초성 검색 (예: ㅋㅇㄴ)", fontSize = 11.sp, color = TextMuted)
           }
           BasicTextField(
             value = query,
@@ -1077,6 +1081,211 @@ private fun ItemsTab(pinnedDeckId: String?) {
               lineHeight = 13.sp
             )
           }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AugmentsTab(pinnedDeckId: String?) {
+  var query by remember { mutableStateOf("") }
+  var selectedGrade by remember { mutableStateOf<AugmentGrade?>(null) }
+  var selectedTier by remember { mutableStateOf<DeckTier?>(null) }
+
+  val pinnedAugmentKeywords = remember(pinnedDeckId) {
+    TftRepository.decks.find { it.id == pinnedDeckId }?.recommendedAugments ?: emptyList()
+  }
+
+  val filtered = remember(query, selectedGrade, selectedTier, pinnedAugmentKeywords) {
+    TftRepository.augments
+      .filter { aug ->
+        val gradeOk = selectedGrade == null || aug.grade == selectedGrade
+        val tierOk = selectedTier == null || aug.tier == selectedTier
+        val queryOk = query.isBlank() ||
+          KoreanSearch.matches(aug.name, query) ||
+          KoreanSearch.matches(aug.category, query) ||
+          KoreanSearch.matches(aug.description, query)
+        gradeOk && tierOk && queryOk
+      }
+      .sortedWith(
+        compareByDescending<AugmentInfo> { aug ->
+          pinnedAugmentKeywords.any { kw -> aug.name.contains(kw) || kw.contains(aug.name.substringBefore(" ")) }
+        }.thenBy { it.tier.ordinal }
+          .thenBy { it.avgPlace.toDoubleOrNull() ?: 9.9 }
+      )
+  }
+
+  Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+    // 초성 검색창 + 티어 필터
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+      Row(
+        modifier = Modifier
+          .weight(1f)
+          .height(36.dp)
+          .clip(RoundedCornerShape(8.dp))
+          .background(HextechSurface)
+          .border(1.dp, HextechBorder, RoundedCornerShape(8.dp))
+          .padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(15.dp), tint = TextMuted)
+        Spacer(modifier = Modifier.width(6.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+          if (query.isEmpty()) {
+            Text("증강·초성 검색 (예: ㅂㅇ, ㅍㄹㅈ)", fontSize = 11.sp, color = TextMuted)
+          }
+          BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            cursorBrush = SolidColor(HextechGold),
+            textStyle = TextStyle(color = TextPrimary, fontSize = 12.sp),
+            modifier = Modifier.fillMaxWidth()
+          )
+        }
+      }
+
+      listOf(null to "전체", DeckTier.S to "S", DeckTier.A to "A").forEach { (tier, label) ->
+        val active = selectedTier == tier
+        Box(
+          modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (active) HextechGold else HextechSurfaceElevated)
+            .clickable { selectedTier = tier }
+            .padding(horizontal = 7.dp, vertical = 9.dp)
+        ) {
+          Text(
+            text = label,
+            color = if (active) HextechBg else TextSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+          )
+        }
+      }
+    }
+
+    Spacer(modifier = Modifier.height(6.dp))
+
+    // 실버 / 골드 / 프리즘 등급 필터 바
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+      val gradeOptions = listOf(null to "전체 등급") + AugmentGrade.entries.map { it to it.label }
+      gradeOptions.forEach { (grade, label) ->
+        val active = selectedGrade == grade
+        val accent = grade?.let { Color(it.colorHex) } ?: HextechCyan
+        Box(
+          modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (active) accent.copy(alpha = 0.25f) else HextechSurface)
+            .border(
+              width = if (active) 1.4.dp else 1.dp,
+              color = if (active) accent else HextechBorder,
+              shape = RoundedCornerShape(7.dp)
+            )
+            .clickable { selectedGrade = grade }
+            .padding(vertical = 5.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          Text(
+            text = label,
+            color = if (active) accent else TextSecondary,
+            fontSize = 10.sp,
+            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium
+          )
+        }
+      }
+    }
+
+    Spacer(modifier = Modifier.height(6.dp))
+
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
+      contentPadding = PaddingValues(bottom = 10.dp)
+    ) {
+      items(filtered, key = { it.id }) { aug ->
+        val gradeCol = Color(aug.grade.colorHex)
+        val isPinnedRec = pinnedAugmentKeywords.any { kw ->
+          aug.name.contains(kw) || kw.contains(aug.name.substringBefore(" "))
+        }
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (isPinnedRec) HextechGoldDim.copy(alpha = 0.24f) else HextechSurface)
+            .border(
+              width = if (isPinnedRec) 1.3.dp else 1.dp,
+              color = if (isPinnedRec) HextechGold else HextechBorder,
+              shape = RoundedCornerShape(9.dp)
+            )
+            .padding(8.dp)
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            TierBadge(aug.tier)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = aug.grade.label,
+              color = gradeCol,
+              fontSize = 9.sp,
+              fontWeight = FontWeight.ExtraBold,
+              modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(gradeCol.copy(alpha = 0.16f))
+                .border(0.8.dp, gradeCol.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 5.dp, vertical = 1.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = aug.name,
+              color = if (isPinnedRec) HextechGoldBright else TextPrimary,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f)
+            )
+            if (isPinnedRec) {
+              Text(
+                text = "핀 덱 추천",
+                color = HextechBg,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier
+                  .clip(RoundedCornerShape(4.dp))
+                  .background(HextechGold)
+                  .padding(horizontal = 5.dp, vertical = 1.dp)
+              )
+              Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text(
+              text = "${aug.avgPlace}위",
+              color = HextechCyan,
+              fontSize = 10.sp,
+              fontWeight = FontWeight.Bold
+            )
+          }
+          Spacer(modifier = Modifier.height(4.dp))
+          Text(
+            text = aug.description,
+            color = TextPrimary,
+            fontSize = 10.sp,
+            lineHeight = 13.sp
+          )
+          Spacer(modifier = Modifier.height(2.dp))
+          Text(
+            text = "💡 [${aug.category}] ${aug.tip}",
+            color = TextSecondary,
+            fontSize = 9.sp,
+            lineHeight = 13.sp
+          )
         }
       }
     }
