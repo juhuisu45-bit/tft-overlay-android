@@ -6,7 +6,7 @@ import android.content.SharedPreferences
 data class AutoSyncConfig(
   val enabled: Boolean = true,
   val wifiOnly: Boolean = true,
-  val remoteMetaUrl: String = "",
+  val remoteMetaUrl: String = "https://raw.githubusercontent.com/juhuisu45-bit/tft-overlay-android/main/meta/meta_decks.json",
   val lastSyncLabel: String = "아직 자동 동기화 기록 없음 (시즌 19 내장 데이터 사용 중)",
   val lastSyncedDate: String = "",
   val ddragonVersion: String = "16.24.1",
@@ -29,6 +29,9 @@ object LocalPrefsStore {
   private const val KEY_CUSTOM_ICON_PATH = "custom_icon_path"
   private const val KEY_CUSTOM_ICON_VERSION = "custom_icon_version"
 
+  private const val DEFAULT_REMOTE_META_URL =
+    "https://raw.githubusercontent.com/juhuisu45-bit/tft-overlay-android/main/meta/meta_decks.json"
+
   private fun prefs(context: Context): SharedPreferences =
     context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -37,7 +40,8 @@ object LocalPrefsStore {
     return AutoSyncConfig(
       enabled = p.getBoolean(KEY_AUTO_SYNC_ENABLED, true),
       wifiOnly = p.getBoolean(KEY_WIFI_ONLY, true),
-      remoteMetaUrl = p.getString(KEY_REMOTE_META_URL, "") ?: "",
+      remoteMetaUrl = p.getString(KEY_REMOTE_META_URL, DEFAULT_REMOTE_META_URL)
+        ?.ifBlank { DEFAULT_REMOTE_META_URL } ?: DEFAULT_REMOTE_META_URL,
       lastSyncLabel = p.getString(
         KEY_LAST_SYNC_LABEL,
         "아직 자동 동기화 기록 없음 (시즌 19 내장 데이터 사용 중)"
