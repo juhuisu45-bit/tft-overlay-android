@@ -44,21 +44,30 @@ class TftApplication : Application(), ImageLoaderFactory {
   private object ZeroDataInGameInterceptor : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
       val req = chain.request
-      // 오버레이가 켜져 있을 때는 로컬 파일이 아닌 원격 URL에 대해 네트워크 통신 완전 차단!
-      val isRemoteUrl = (req.data as? String)?.let {
-        it.startsWith("http://") || it.startsWith("https://")
-      } == true
+      val url = req.data as? String
+      val isRemoteUrl = url != null && (url.startsWith("http://") || url.startsWith("https://"))
 
       if (OverlayStateStore.isOverlayRunning.value &&
         !OverlayStateStore.isMetaSyncing.value &&
         isRemoteUrl &&
         req.networkCachePolicy != CachePolicy.DISABLED
       ) {
-        val offlineReq = req.newBuilder()
-          .networkCachePolicy(CachePolicy.DISABLED)
-          .diskCachePolicy(CachePolicy.READ_ONLY)
-          .build()
-        return chain.proceed(offlineReq)
+        // 이미 디스크 캐시에 저장된 아이콘이면 네트워크 0B로 강제 고정!
+        // (최초 설치 직후 아직 한 번도 안 받은 아이콘만 1회 저장 후 영구 0B 유지)
+        val hasDiskCache = chain.request.context.let { ctx ->
+          val disk = coil.Coil.imageLoader(ctx).diskCache
+          val snap = disk?.openSnapshot(url)
+          val exists = snap != null
+          snap?.close()
+          exists
+        }
+        if (hasDiskCache) {
+          val offlineReq = req.newBuilder()
+            .networkCachePolicy(CachePolicy.DISABLED)
+            .diskCachePolicy(CachePolicy.READ_ONLY)
+            .build()
+          return chain.proceed(offlineReq)
+        }
       }
       return chain.proceed(req)
     }
