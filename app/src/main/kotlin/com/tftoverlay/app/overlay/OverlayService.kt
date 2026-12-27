@@ -13,6 +13,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -208,6 +209,14 @@ class OverlayService : Service() {
       setViewTreeViewModelStoreOwner(owner)
       setViewTreeSavedStateRegistryOwner(owner)
 
+      // 패널이 열려 있을 때 오버레이 바깥(게임 화면/다른 창)을 누르면 자동으로 작은 아이콘으로 접기!
+      setOnTouchListener { _, event ->
+        if (event.action == MotionEvent.ACTION_OUTSIDE && OverlayStateStore.isExpanded.value) {
+          OverlayStateStore.setExpanded(false)
+        }
+        false
+      }
+
       setContent {
         TFTOverlayTheme {
           val expanded by OverlayStateStore.isExpanded.collectAsState()
@@ -264,6 +273,7 @@ class OverlayService : Service() {
     val params = layoutParams ?: return
     if (expanded) {
       params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
       params.x = panelX
       params.y = panelY

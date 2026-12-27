@@ -1,6 +1,7 @@
 package com.tftoverlay.app.data
 
 import com.tftoverlay.app.sync.MetaSyncScheduler
+import com.tftoverlay.app.util.AppUpdateManager
 import com.tftoverlay.app.util.KoreanSearch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -112,5 +113,17 @@ class TftRepositoryTest {
     assertTrue(KoreanSearch.matches("프리즘 티켓", "ㅍㄹㅈ"))
     assertFalse(KoreanSearch.matches("무법자 키아나 리롤", "ㅇㅅ"))
     assertTrue(TftRepository.augments.size >= 25)
+  }
+
+  @Test
+  fun appUpdateManager_comparesSemanticVersionsAndExtractsRepo() {
+    assertTrue(AppUpdateManager.isNewerVersion("v1.0.4", "1.0.3"))
+    assertTrue(AppUpdateManager.isNewerVersion("1.1.0", "1.0.9"))
+    assertFalse(AppUpdateManager.isNewerVersion("v1.0.3", "1.0.3"))
+    assertFalse(AppUpdateManager.isNewerVersion("v1.0.2", "1.0.3"))
+    assertEquals(
+      "juhuisu45-bit/tft-overlay-android",
+      AppUpdateManager.extractGithubRepo("https://raw.githubusercontent.com/juhuisu45-bit/tft-overlay-android/main/meta/meta_decks.json")
+    )
   }
 }

@@ -113,7 +113,7 @@ data class LevelOdds(
 data class OverlaySettings(
   val opacity: Float = 0.92f,
   val panelSize: PanelSize = PanelSize.MEDIUM,
-  val showPinnedMiniBar: Boolean = true,
+  val showPinnedMiniBar: Boolean = false,
   val shopRoiTopRatio: Float = 0.78f,
   val shopRoiBottomRatio: Float = 0.97f,
   val shopRoiLeftRatio: Float = 0.16f,

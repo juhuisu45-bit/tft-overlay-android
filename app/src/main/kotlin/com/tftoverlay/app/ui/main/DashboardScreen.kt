@@ -1,5 +1,6 @@
 package com.tftoverlay.app.ui.main
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -69,6 +71,8 @@ import com.tftoverlay.app.data.TftRepository
 import com.tftoverlay.app.overlay.OverlayStateStore
 import com.tftoverlay.app.sync.MetaSyncScheduler
 import com.tftoverlay.app.ui.overlay.OverlayPanelContent
+import com.tftoverlay.app.util.AppUpdateInfo
+import com.tftoverlay.app.util.AppUpdateManager
 import com.tftoverlay.app.ui.theme.DangerRed
 import com.tftoverlay.app.ui.theme.HextechBg
 import com.tftoverlay.app.ui.theme.HextechBorder
@@ -112,6 +116,10 @@ fun DashboardScreen(
   var activePage by remember { mutableIntStateOf(0) } // 0 = 제어판, 1 = 인앱 미리보기
   var showRemoteUrlEditor by remember { mutableStateOf(false) }
   var remoteUrlDraft by remember(autoSyncConfig.remoteMetaUrl) { mutableStateOf(autoSyncConfig.remoteMetaUrl) }
+  var appUpdateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
+  var isDownloadingApk by remember { mutableStateOf(false) }
+  var apkDownloadProgress by remember { mutableIntStateOf(0) }
+  val installedVersion = remember { AppUpdateManager.getInstalledVersionName(context) }
   val scope = rememberCoroutineScope()
 
   val nextMidnightLabel = remember(autoSyncConfig.enabled, autoSyncConfig.wifiOnly) {
@@ -148,7 +156,7 @@ fun DashboardScreen(
             fontWeight = FontWeight.ExtraBold
           )
           Text(
-            text = "Galaxy S26 Ultra · 패치 ${autoSyncConfig.ddragonVersion} · 자정 자동 업데이트",
+            text = "v$installedVersion · 패치 ${autoSyncConfig.ddragonVersion} · 자정 자동 업데이트",
             color = TextSecondary,
             fontSize = 11.sp
           )
@@ -369,9 +377,10 @@ fun DashboardScreen(
             ) {
               OutlinedButton(
                 onClick = {
-                  if (!isMetaSyncing) {
+                  if (!isMetaSyncing && !isDownloadingApk) {
                     scope.launch {
                       OverlayStateStore.setMetaSyncing(true)
+                      // 1. 메타 & 아이콘 로컬 캐시 업데이트
                       val res = TftRepository.performFullMetaSync(
                         context = context,
                         currentConfig = autoSyncConfig,
@@ -380,7 +389,25 @@ fun DashboardScreen(
                       LocalPrefsStore.saveAutoSyncConfig(context, res)
                       OverlayStateStore.updateAutoSyncConfig(res)
                       OverlayStateStore.bumpDeckDataVersion()
+
+                      // 2. GitHub Releases 새 앱 버전(APK) 자동 확인 및 즉시 다운로드/설치
+                      val update = AppUpdateManager.checkLatestRelease(context, res.remoteMetaUrl)
+                      appUpdateInfo = update
                       OverlayStateStore.setMetaSyncing(false)
+
+                      if (update.hasUpdate && !update.apkDownloadUrl.isNullOrBlank()) {
+                        isDownloadingApk = true
+                        apkDownloadProgress = 5
+                        val (_, msg) = AppUpdateManager.downloadAndLaunchInstall(
+                          context = context,
+                          apkUrl = update.apkDownloadUrl,
+                          onProgress = { pct -> apkDownloadProgress = pct }
+                        )
+                        isDownloadingApk = false
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                      } else if (update.statusMessage.isNotBlank()) {
+                        Toast.makeText(context, update.statusMessage, Toast.LENGTH_SHORT).show()
+                      }
                     }
                   }
                 },
@@ -388,13 +415,22 @@ fun DashboardScreen(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f)
               ) {
-                if (isMetaSyncing) {
+                if (isMetaSyncing || isDownloadingApk) {
                   CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = HextechCyan)
                 } else {
                   Icon(Icons.Default.Refresh, contentDescription = null, tint = HextechCyan, modifier = Modifier.size(15.dp))
                 }
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("지금 업데이트", color = HextechCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(
+                  text = when {
+                    isDownloadingApk -> "앱 받는 중 $apkDownloadProgress%"
+                    isMetaSyncing -> "업데이트 중..."
+                    else -> "지금 업데이트 (앱+메타)"
+                  },
+                  color = HextechCyan,
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Bold
+                )
               }
 
               OutlinedButton(
@@ -408,6 +444,23 @@ fun DashboardScreen(
                   fontSize = 11.sp
                 )
               }
+            }
+
+            if (isDownloadingApk) {
+              Spacer(modifier = Modifier.height(6.dp))
+              LinearProgressIndicator(
+                progress = { (apkDownloadProgress / 100f).coerceIn(0.05f, 1f) },
+                color = HextechGold,
+                trackColor = HextechBg,
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+              )
+            } else if (appUpdateInfo != null) {
+              Spacer(modifier = Modifier.height(5.dp))
+              Text(
+                text = appUpdateInfo?.statusMessage.orEmpty(),
+                color = if (appUpdateInfo?.hasUpdate == true) HextechGoldBright else TextMuted,
+                fontSize = 10.sp
+              )
             }
 
             if (showRemoteUrlEditor) {
