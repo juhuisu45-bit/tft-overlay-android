@@ -1,34 +1,24 @@
-# Riot 공식 TFT API → 매일 자정 자동 메타 업데이트 설정 가이드
+# LoLCHESS.GG 실시간 메타 → 매일 자동 메타 업데이트 파이프라인
 
-이 파이프라인은 **GitHub Actions(무료)**를 이용해 매일 밤 **23:30(한국시간)**에
-1. **Riot 공식 TFT API**에서 한국 서버 챌린저/그마 최근 매치를 수집하고,
-2. **CommunityDragon & Data Dragon**에서 최신 시즌 한글 챔피언명·초상화·아이템 정보를 가져와
-3. `meta/meta_decks.json` 파일을 자동으로 커밋합니다.
+이 파이프라인은 **GitHub Actions(무료)**를 이용해 매일 **06:30 / 23:30(한국시간)**에
+1. **LoLCHESS.GG 실시간 메타(`lolchess.gg/meta`, `lolchess.gg/decks`)**에서 시즌 19 티어 리스트, 덱 순위·배치·아이템·증강·실시간 평균 등수를 자동 수집하고 (별도 API 키 불필요!),
+2. 필요 시 `RIOT_API_KEY`가 등록되어 있으면 Riot 공식 TFT API 폴백도 지원하며,
+3. `meta/meta_decks.json` 및 `app/src/main/assets/season19_meta.json` 파일을 자동으로 커밋·푸시합니다.
 
-그러면 안드로이드 **롤체 오버레이 앱**이 매일 **밤 12:00(자정)**에 Wi-Fi/인터넷으로 해당 JSON을 자동 다운로드해 **앱 재설치 없이 최신 메타 덱과 추천 아이템**을 바로 반영합니다!
+그러면 안드로이드 **롤체 오버레이 앱**이 매일 **아침 07:00** 자동 동기화 및 앱 실행 시 ETag 확인으로 **앱 재설치 없이 최신 메타 덱과 추천 아이템**을 바로 반영합니다!
 
 ---
 
-## 3분 설정 방법
+## 설정 방법
 
-### 1단계. Riot Developer API 키 발급 (무료)
-1. [Riot Developer Portal](https://developer.riotgames.com/)에 롤 계정으로 로그인
-2. **Personal API Key** 또는 앱 등록(Product Registration) 후 발급된 `RGAPI-...` 키 복사
-   > 참고: 개발용 임시 키(Development Key)는 24시간마다 만료됩니다. 매일 완전 무인 자동화를 원하시면 Riot 포털에서 **"Register Product" → Personal API Key**를 신청(개인용 오버레이/통계 목적, 무료)하면 만료 없는 영구 키를 받을 수 있습니다.
+### 1단계. GitHub Actions 자동화 (API 키 없이 바로 동작)
+1. 이 프로젝트 폴더(`tft-overlay-android`)를 GitHub **Public 저장소**에 업로드(Push)
+2. 상단 **Actions** 탭 → **Daily TFT Meta Update (KST 06:30 & 23:30)** → **Run workflow** 버튼을 누르면 즉시 최신 메타가 반영됩니다.
+   > 참고: Riot 공식 API 매치 집계 모드를 직접 쓰고 싶은 경우에만 GitHub Repository Secret `RIOT_API_KEY`를 등록해 `--source riot`으로 실행할 수 있습니다. 기본값(`auto`)은 LoLCHESS 실시간 메타를 사용하므로 만료되는 개발자 키가 필요 없습니다.
 
-### 2단계. GitHub 저장소에 올리고 Secret 등록
-1. 이 프로젝트 폴더(`tft-overlay-android`)를 본인 GitHub **Public 저장소**에 업로드(Push)
-2. GitHub 저장소 상단 **Settings → Secrets and variables → Actions → New repository secret**
-   * Name: `RIOT_API_KEY`
-   * Secret: 발급받은 `RGAPI-...` 키 붙여넣기 후 저장
-3. 상단 **Actions** 탭 → **Daily TFT Meta Update (KST 23:30)** → **Run workflow** 버튼을 눌러 첫 실행 테스트!
-4. 실행이 끝나면 저장소에 `meta/meta_decks.json` 파일이 자동 생성됩니다.
-
-### 3단계. 롤체 오버레이 앱에 내 GitHub 주소 1번만 입력
-1. 갤럭시 S26 울트라에서 **롤체 오버레이** 앱 실행
-2. `메타 자동 업데이트 (매일 밤 12시)` 카드에서 **`외부 메타 JSON`** 버튼 탭
-3. GitHub **`아이디/저장소명`** (예: `myname/tft-overlay-android`) 또는 전체 Raw URL 입력 후 **저장**
-4. **`지금 업데이트`**를 누르면 즉시 최신 KR 챌린저 메타가 앱에 반영되고, 이후부터는 매일 밤 12시에 자동 갱신됩니다!
+### 2단계. 롤체 오버레이 앱에서 확인
+1. 갤럭시에서 **롤체 오버레이** 앱 실행 (실행 시 ETag로 최신 메타 자동 감지)
+2. 또는 `메타 자동 업데이트 (매일 아침 7시)` 카드에서 **`지금 업데이트 (앱+메타)`** 버튼을 탭하면 즉시 최신 메타가 반영됩니다!
 
 ---
 

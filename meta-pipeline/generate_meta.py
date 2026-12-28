@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Riot Official TFT API + CommunityDragon -> Android Overlay meta_decks.json 자동 생성기.
+LoLCHESS.GG Live Meta + (선택) Riot Official TFT API -> Android Overlay meta_decks.json 자동 생성기.
 외부 패키지 설치 없이 Python 3 표준 라이브러리만으로 동작합니다.
 
 사용법:
-  RIOT_API_KEY="RGAPI-..." python meta-pipeline/generate_meta.py --output meta/meta_decks.json
+  python meta-pipeline/generate_meta.py --source auto --existing meta/meta_decks.json --output meta/meta_decks.json
+  RIOT_API_KEY="RGAPI-..." python meta-pipeline/generate_meta.py --source riot --output meta/meta_decks.json
   python meta-pipeline/generate_meta.py --sample --output meta/meta_decks.json
 """
 
@@ -22,6 +23,10 @@ from pathlib import Path
 
 DDRAGON_VERSIONS_URL = "https://ddragon.leagueoflegends.com/api/versions.json"
 CDRAGON_TFT_KO_URL = "https://raw.communitydragon.org/latest/cdragon/tft/ko_kr.json"
+LOLCHESS_META_URL = "https://lolchess.gg/meta"
+LOLCHESS_DECKS_URL = "https://lolchess.gg/decks"
+
+KST = datetime.timezone(datetime.timedelta(hours=9))
 
 # Riot API TFT Item apiName -> Android 앱 내부 CompletedItem.id 매핑
 RIOT_ITEM_TO_APP_ID = {
@@ -63,21 +68,154 @@ RIOT_ITEM_TO_APP_ID = {
     "TFT_Item_ThiefsGloves": "tg",
 }
 
+# LoLCHESS itemRefs key / ingameKey -> Android 앱 내부 CompletedItem.id 매핑 (36종 전체)
+LOLCHESS_ITEM_TO_APP_ID = {
+    "LordsEdge": "db",
+    "Deathblade": "db",
+    "DA_Deathblade": "db",
+    "MadredsBloodrazor": "gs",
+    "GiantSlayer": "gs",
+    "DA_MadredsBloodrazor": "gs",
+    "HextechGunblade": "gb",
+    "DA_HextechGunblade": "gb",
+    "SpearofShojin": "shojin",
+    "SpearOfShojin": "shojin",
+    "DA_SpearOfShojin": "shojin",
+    "GuardianAngel": "eon",
+    "EdgeOfNight": "eon",
+    "DA_EdgeOfNight": "eon",
+    "Bloodthirster": "bt",
+    "DA_Bloodthirster": "bt",
+    "SteraksGage": "sterak",
+    "DA_SteraksGage": "sterak",
+    "InfinityEdge": "ie",
+    "DA_InfinityEdge": "ie",
+    "RedBuffItem": "rfc",
+    "RapidFireCannon": "rfc",
+    "DA_RedBuff": "rfc",
+    "GuinsoosRageblade": "guinsoo",
+    "DA_GuinsoosRageblade": "guinsoo",
+    "VoidStaff": "shiv",
+    "StatikkShiv": "shiv",
+    "DA_VoidStaff": "shiv",
+    "TitansResolve": "titan",
+    "DA_TitansResolve": "titan",
+    "RunaansHurricane": "kraken",
+    "KrakensFury": "kraken",
+    "DA_KrakensFury": "kraken",
+    "NashorsTooth": "nashor",
+    "Leviathan": "nashor",
+    "DA_NashorsTooth": "nashor",
+    "LastWhisper": "lw",
+    "DA_LastWhisper": "lw",
+    "RabadonsDeathcap": "rabadon",
+    "DA_RabadonsDeathcap": "rabadon",
+    "LudensEcho": "archangel",
+    "ArchangelsStaff": "archangel",
+    "DA_ArchangelsStaff": "archangel",
+    "Crownguard": "crownguard",
+    "DA_Crownguard": "crownguard",
+    "IonicSpark": "spark",
+    "DA_IonicSpark": "spark",
+    "Morellonomicon": "morello",
+    "DA_Morellonomicon": "morello",
+    "ArcaneGauntlet": "jg",
+    "JeweledGauntlet": "jg",
+    "DA_JeweledGauntlet": "jg",
+    "BlueSentinel": "blue",
+    "BlueBuff": "blue",
+    "DA_BlueBuff": "blue",
+    "Fimbulwinter": "vow",
+    "ProtectorsVow": "vow",
+    "DA_ProtectorsVow": "vow",
+    "AdaptiveHelm": "adaptive",
+    "DA_AdaptiveHelm": "adaptive",
+    "Redemption": "redemption",
+    "SpiritVisage": "redemption",
+    "DA_SpiritVisage": "redemption",
+    "HandofJustice": "hoj",
+    "HandOfJustice": "hoj",
+    "UnstableConcoction": "hoj",
+    "DA_HandOfJustice": "hoj",
+    "BrambleVest": "bramble",
+    "DA_BrambleVest": "bramble",
+    "IronWill": "gargoyle",
+    "GargoyleStoneplate": "gargoyle",
+    "DA_GargoyleStoneplate": "gargoyle",
+    "SunfireCape": "sunfire",
+    "RedBuff": "sunfire",
+    "DA_SunfireCape": "sunfire",
+    "SteadfastHeart": "steadfast",
+    "NightHarvester": "steadfast",
+    "DA_SteadfastHeart": "steadfast",
+    "DragonsClaw": "dclaw",
+    "DA_DragonsClaw": "dclaw",
+    "Evenshroud": "evenshroud",
+    "SpectralGauntlet": "evenshroud",
+    "DA_Evenshroud": "evenshroud",
+    "Quicksilver": "qss",
+    "DA_Quicksilver": "qss",
+    "WarmogsArmor": "warmog",
+    "DA_WarmogsArmor": "warmog",
+    "Guardbreaker": "guardbreaker",
+    "PowerGauntlet": "guardbreaker",
+    "StrikersFlail": "guardbreaker",
+    "DA_StrikersFlail": "guardbreaker",
+    "ThiefsGloves": "tg",
+    "DA_ThiefsGloves": "tg",
+}
+
+LOLCHESS_CHAMP_TO_APP_ID = {
+    "KaiSa": "Kaisa",
+    "Wukong": "MonkeyKing",
+    "RenataGlasc": "Renata",
+    "NunuWillump": "Nunu",
+    "Oceansong19Bongos": "Bongos",
+    "Oceansong19Ukelele": "Ukulele",
+}
+
+SKIP_BOARD_UNITS = {
+    "InfernalIdol",
+    "Oceansong19Bongos",
+    "Oceansong19Ukelele",
+    "Oceansong19Maracas",
+    "Oceansong19Panflute",
+    "Oceansong19Rainstick",
+    "Oceansong19Steeldrums",
+    "RakanClone",
+    "Bongos",
+    "Ukulele",
+}
+
+EMBLEM_ITEM_TO_TRAIT_KEY = {
+    "HeartsteelEmblem": "Heartsteel",
+    "PentakillEmblem": "Pentakill",
+    "BeachPopEmblem": "BeachPop",
+    "IonicSparkEmblem": "IonicSpark",
+}
+
 TANK_ITEM_IDS = {
     "warmog", "gargoyle", "sunfire", "evenshroud", "vow",
     "bramble", "dclaw", "redemption", "steadfast", "spark", "crownguard"
 }
 
 
-def http_get_json(url: str, headers: dict | None = None, retries: int = 3) -> dict | list:
-    req_headers = {"User-Agent": "TFTOverlayMetaPipeline/1.0"}
+def now_kst_iso() -> str:
+    return datetime.datetime.now(KST).strftime("%Y-%m-%dT%H:%M:%S+09:00")
+
+
+def http_get_text(url: str, headers: dict | None = None, retries: int = 3) -> str:
+    req_headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TFTOverlayMetaPipeline/2.0",
+        "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
+    }
     if headers:
         req_headers.update(headers)
     for attempt in range(retries):
         req = urllib.request.Request(url, headers=req_headers)
         try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                return resp.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 retry_after = int(e.headers.get("Retry-After", "5"))
@@ -94,6 +232,514 @@ def http_get_json(url: str, headers: dict | None = None, retries: int = 3) -> di
                 continue
             raise
     raise RuntimeError(f"Failed to fetch {url}")
+
+
+def http_get_json(url: str, headers: dict | None = None, retries: int = 3) -> dict | list:
+    return json.loads(http_get_text(url, headers=headers, retries=retries))
+
+
+def extract_next_data(html: str) -> dict:
+    match = re.search(
+        r'<script\s+id="__NEXT_DATA__"\s+type="application/json">(.*?)</script>',
+        html,
+        flags=re.DOTALL,
+    )
+    if not match:
+        raise RuntimeError("Could not find __NEXT_DATA__ script block")
+    return json.loads(match.group(1))
+
+
+def find_query_data(next_data: dict, query_name: str) -> dict | None:
+    queries = (
+        next_data.get("props", {})
+        .get("pageProps", {})
+        .get("dehydratedState", {})
+        .get("queries", [])
+    )
+    for q in queries:
+        qk = q.get("queryKey") or []
+        if qk and qk[0] == query_name:
+            return q.get("state", {}).get("data")
+    return None
+
+
+def norm_champ_id(key: str) -> str:
+    return LOLCHESS_CHAMP_TO_APP_ID.get(key, key)
+
+
+def map_item_ids(raw_items: list[str] | None) -> list[str]:
+    out = []
+    for it in raw_items or []:
+        mapped = LOLCHESS_ITEM_TO_APP_ID.get(it)
+        if mapped:
+            out.append(mapped)
+    return out
+
+
+def compute_active_traits(
+    unit_champ_ids: list[str],
+    champ_by_id: dict[str, dict],
+    trait_by_name: dict[str, dict],
+    trait_by_key: dict[str, dict] | None = None,
+    emblem_trait_keys: list[str] | None = None,
+) -> list[str]:
+    counts: collections.Counter[str] = collections.Counter()
+    for cid in dict.fromkeys(unit_champ_ids):
+        ch = champ_by_id.get(cid)
+        if not ch:
+            continue
+        for tr_name in ch.get("traits", []):
+            counts[tr_name] += 1
+    if trait_by_key and emblem_trait_keys:
+        for tk in emblem_trait_keys:
+            if tk in trait_by_key:
+                counts[trait_by_key[tk]["name"]] += 1
+
+    style_rank = {"chromatic": 4, "gold": 3, "silver": 2, "bronze": 1}
+    scored = []
+    for tr_name, cnt in counts.items():
+        tr_meta = trait_by_name.get(tr_name)
+        best_rank = 0
+        if tr_meta:
+            for st in tr_meta.get("styles", []):
+                if cnt >= int(st.get("min", 99)):
+                    best_rank = max(best_rank, style_rank.get(st.get("style", ""), 1))
+        else:
+            best_rank = 1 if cnt >= 2 else 0
+        if best_rank > 0:
+            scored.append((best_rank, cnt, tr_name))
+
+    scored.sort(key=lambda x: (-x[0], -x[1], x[2]))
+    return [name for _, _, name in scored[:4]]
+
+
+def normalize_deck_name_for_match(name: str) -> str:
+    cleaned = re.sub(r"^\[영웅\]\s*", "", name.strip())
+    cleaned = cleaned.replace("[", "").replace("]", "")
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def format_lolchess_deck_name(raw_name: str, raw_tier: str) -> tuple[str, str]:
+    name = raw_name.strip()
+    tier = (raw_tier or "").strip().upper()
+    if not tier:
+        # LoLCHESS 영웅 증강 덱은 tier가 비어 있음 -> B티어 + [영웅] 접두 정규화
+        tier = "B"
+        if name.startswith("[") and not name.startswith("[영웅]") and not name.startswith("[상징]"):
+            name = "[영웅] " + name.replace("[", "").replace("]", "")
+        elif not name.startswith("[영웅]"):
+            name = "[영웅] " + name
+    if tier not in {"S", "A", "B", "C"}:
+        tier = "B"
+    return name, tier
+
+
+def sync_existing_level_lineups(
+    existing_lineups: dict[str, list[dict]],
+    final_units: list[dict],
+    champ_by_id: dict[str, dict],
+) -> dict[str, list[dict]]:
+    """기존 Lv.5~10 빌드업 구조를 유지하면서 Lv.8+ 및 신규 아이템/좌표를 최신 finalUnits에 맞춤."""
+    final_by_champ = {u["championId"]: u for u in final_units}
+    out: dict[str, list[dict]] = {}
+    for lv_str in ("5", "6", "7", "8", "9", "10"):
+        units = existing_lineups.get(lv_str)
+        if not units:
+            continue
+        lv = int(lv_str)
+        if lv == 8 and {u["championId"] for u in units} == set(final_by_champ.keys()):
+            out[lv_str] = [dict(u) for u in final_units]
+            continue
+        synced = []
+        for u in units:
+            cid = u["championId"]
+            fu = final_by_champ.get(cid)
+            if fu:
+                new_u = dict(u)
+                if lv >= 8:
+                    new_u["row"] = fu["row"]
+                    new_u["col"] = fu["col"]
+                    new_u["isCarry"] = fu["isCarry"]
+                    new_u["targetStars"] = fu["targetStars"]
+                    new_u["itemIds"] = list(fu["itemIds"])
+                elif fu["itemIds"] and len(u.get("itemIds", [])) < len(fu["itemIds"]):
+                    # 누락된 3번째 코어 아이템(예: 푸른 파수꾼) 보완
+                    if set(u.get("itemIds", [])).issubset(set(fu["itemIds"])):
+                        new_u["itemIds"] = list(fu["itemIds"][: 2 if lv <= 5 else 3])
+                synced.append(new_u)
+            else:
+                synced.append(dict(u))
+        out[lv_str] = synced
+
+    if len(out) == 6:
+        return out
+    return build_level_lineups_from_final(final_units, champ_by_id)
+
+
+def build_level_lineups_from_final(
+    final_units: list[dict],
+    champ_by_id: dict[str, dict],
+) -> dict[str, list[dict]]:
+    """최종 조합에서 코스트·캐리 우선순위로 Lv.5 ~ Lv.10 단계별 배치 자동 생성."""
+    ordered = sorted(
+        final_units,
+        key=lambda u: (
+            0 if champ_by_id.get(u["championId"], {}).get("cost", 3) <= 2 else (
+                1 if champ_by_id.get(u["championId"], {}).get("cost", 3) == 3 else (
+                    2 if champ_by_id.get(u["championId"], {}).get("cost", 3) == 4 else 3
+                )
+            ),
+            0 if u["isCarry"] else 1,
+            champ_by_id.get(u["championId"], {}).get("cost", 3),
+        ),
+    )
+    lineups: dict[str, list[dict]] = {}
+    for lv in (5, 6, 7, 8, 9, 10):
+        subset = ordered[: min(lv, len(ordered))]
+        adjusted = []
+        for u in subset:
+            cost = champ_by_id.get(u["championId"], {}).get("cost", 3)
+            stars = u["targetStars"]
+            if lv <= 5 and cost >= 4:
+                stars = 1
+            elif lv <= 5 and stars >= 3:
+                stars = 2
+            adjusted.append({
+                "championId": u["championId"],
+                "row": u["row"],
+                "col": u["col"],
+                "isCarry": u["isCarry"],
+                "targetStars": stars,
+                "itemIds": u["itemIds"][:2] if lv <= 5 else u["itemIds"],
+            })
+        lineups[str(lv)] = adjusted
+    return lineups
+
+
+def match_live_stats(
+    deck_name: str,
+    final_units: list[dict],
+    meta_decks_stats: list[dict],
+    ingame_to_app_id: dict[str, str],
+) -> dict | None:
+    if not meta_decks_stats:
+        return None
+    is_hero = deck_name.startswith("[영웅]")
+    is_emblem = deck_name.startswith("[상징]")
+    deck_champs = {u["championId"] for u in final_units}
+    carries = {u["championId"] for u in final_units if u.get("isCarry")}
+    best = None
+    best_score = (0.0, 0)
+    for d in meta_decks_stats:
+        stat_name = d.get("deckNameKo", "")
+        stat_is_hero = stat_name.startswith("[영증]") or stat_name.startswith("[영웅]")
+        stat_is_emblem = stat_name.startswith("[상징]")
+        if is_hero != stat_is_hero or is_emblem != stat_is_emblem:
+            continue
+        raw_champs = d.get("deck", {}).get("champions", [])
+        stat_champs = {
+            ingame_to_app_id.get(c.get("key", ""), normalize_champ_key(c.get("key", "")))
+            for c in raw_champs
+            if c.get("key")
+        }
+        if not stat_champs:
+            continue
+        overlap = len(deck_champs & stat_champs)
+        ratio = overlap / max(len(deck_champs), len(stat_champs))
+        main_carry = ingame_to_app_id.get(
+            d.get("deckChampionKey", ""),
+            normalize_champ_key(d.get("deckChampionKey", "")),
+        )
+        if main_carry not in carries:
+            continue
+        if ratio >= 0.78 or (is_hero and ratio >= 0.65):
+            score = (ratio, int(d.get("plays", 0)))
+            if score > best_score:
+                best_score = score
+                best = d
+    return best
+
+
+def fetch_lolchess_bundle(
+    unlock_map: dict[str, str],
+    existing_bundle: dict | None = None,
+) -> dict:
+    print(f"[LoLCHESS] Fetching {LOLCHESS_META_URL} ...", flush=True)
+    meta_next = extract_next_data(http_get_text(LOLCHESS_META_URL))
+    print(f"[LoLCHESS] Fetching {LOLCHESS_DECKS_URL} ...", flush=True)
+    decks_next = extract_next_data(http_get_text(LOLCHESS_DECKS_URL))
+
+    guide_data = find_query_data(meta_next, "getGuideDecks") or {}
+    guide_decks = guide_data.get("guideDecks") or []
+    guides_list = guide_data.get("guides") or []
+    if not guide_decks:
+        raise RuntimeError("LoLCHESS getGuideDecks returned empty list")
+
+    champ_refs = (find_query_data(meta_next, "championRefs") or {}).get("champions") or []
+    trait_refs = (find_query_data(meta_next, "traitsRefs") or {}).get("traits") or []
+    deck_list_data = find_query_data(decks_next, "deck-list") or {}
+    meta_decks_stats = (deck_list_data.get("metaDeckList") or {}).get("metaDecks") or []
+    augment_refs = (find_query_data(decks_next, "augmentRefs") or {}).get("augments") or []
+
+    patch_revs = deck_list_data.get("patchRevisions") or (
+        (find_query_data(meta_next, "getMetaDeckExalted") or {}).get("patchRevisions") or []
+    )
+    patch_ver = None
+    if guides_list and guides_list[0].get("name"):
+        m_patch = re.search(r"v?\d+\.\d+[a-zA-Z]?", guides_list[0]["name"])
+        if m_patch:
+            patch_ver = m_patch.group(0)
+            if not patch_ver.startswith("v"):
+                patch_ver = "v" + patch_ver
+    if not patch_ver and patch_revs:
+        pv = patch_revs[0].get("patchVersion", "19.2b")
+        patch_ver = pv if str(pv).startswith("v") else f"v{pv}"
+    patch_ver = patch_ver or "v19.2b"
+
+    season_raw = guide_decks[0].get("season", "set19")
+    season_num = re.sub(r"\D", "", season_raw) or "19"
+
+    trait_by_key = {t["key"]: t for t in trait_refs if t.get("key")}
+    trait_by_name = {t["name"]: t for t in trait_refs if t.get("name")}
+    aug_by_key = {a["key"]: a["name"] for a in augment_refs if a.get("key") and a.get("name")}
+
+    existing_champs_by_id = {
+        c["id"]: c for c in (existing_bundle or {}).get("champions", [])
+    }
+    existing_decks_by_norm_name = {
+        normalize_deck_name_for_match(d["name"]): d
+        for d in (existing_bundle or {}).get("decks", [])
+    }
+
+    # 챔피언 도감 생성 (LoLCHESS championRefs + 기존 큐레이션 role/tip + unlock_conditions.json)
+    champions_out: list[dict] = []
+    champ_by_id: dict[str, dict] = {}
+    ingame_to_app_id: dict[str, str] = {}
+
+    include_extra_props = {"InfernalIdol", "Oceansong19Bongos", "Oceansong19Ukelele"}
+    skip_champ_keys = {
+        "Oceansong19Maracas",
+        "Oceansong19Panflute",
+        "Oceansong19Rainstick",
+        "Oceansong19Steeldrums",
+        "RakanClone",
+        "SeraphineRisingStar",
+        "SeraphineSuperstar",
+    }
+
+    for c in champ_refs:
+        raw_key = c.get("key", "")
+        if not raw_key or raw_key in skip_champ_keys:
+            continue
+        cost_val = c.get("cost")
+        cost = int(cost_val[0] if isinstance(cost_val, list) and cost_val else (cost_val or 1))
+        if cost <= 0 and raw_key not in include_extra_props:
+            continue
+        cost = max(1, min(7, cost))
+        app_id = norm_champ_id(raw_key)
+        if c.get("ingameKey"):
+            ingame_to_app_id[c["ingameKey"]] = app_id
+
+        prev_c = existing_champs_by_id.get(app_id, {})
+        traits_ko = [
+            trait_by_key[tk]["name"] if tk in trait_by_key else tk
+            for tk in (c.get("traits") or [])
+        ]
+        rec_items = map_item_ids(c.get("recommendItems"))[:6] or prev_c.get("recommendedItemIds", [])
+        role = prev_c.get("role")
+        if not role:
+            lc_role = c.get("role", "")
+            if "Tank" in lc_role:
+                role = f"{cost}코 메인 탱커"
+            elif "AP" in lc_role:
+                role = f"{cost}코 AP 캐리"
+            elif "AD" in lc_role:
+                role = f"{cost}코 AD 캐리"
+            else:
+                role = f"{cost}코 핵심 기물"
+
+        unlock = unlock_map.get(app_id) or unlock_map.get(raw_key) or prev_c.get("unlockCondition")
+        entry = {
+            "id": app_id,
+            "name": c.get("name") or prev_c.get("name") or app_id,
+            "cost": cost,
+            "portraitUrl": c.get("imageUrl") or prev_c.get("portraitUrl") or "",
+            "traits": traits_ko or prev_c.get("traits", []),
+            "role": role,
+            "recommendedItemIds": rec_items,
+            "itemSynergyTip": prev_c.get("itemSynergyTip")
+            or f"{c.get('name') or app_id} ({cost}코스트) 핵심 추천 아이템 구성입니다. 상위 3개 아이템을 우선 제작하세요.",
+            "unlockCondition": unlock,
+        }
+        champions_out.append(entry)
+        champ_by_id[app_id] = entry
+
+    # 덱 리스트 변환 (LoLCHESS guideDecks 실시간 순위·티어·배치·아이템 반영)
+    decks_out: list[dict] = []
+    used_ids: set[str] = set()
+    for idx, g in enumerate(guide_decks, start=1):
+        name, tier = format_lolchess_deck_name(g.get("name", ""), g.get("tier", ""))
+        norm_name = normalize_deck_name_for_match(name)
+        prev_d = existing_decks_by_norm_name.get(norm_name, {})
+
+        deck_id = prev_d.get("id")
+        if not deck_id or deck_id in used_ids:
+            deck_id = f"s{season_num}-{idx:02d}"
+        used_ids.add(deck_id)
+
+        final_units: list[dict] = []
+        emblem_trait_keys: list[str] = []
+        seen_coords: set[tuple[int, int]] = set()
+        for slot in (g.get("data") or {}).get("slots") or []:
+            raw_champ = slot.get("champion", "")
+            if not raw_champ or raw_champ in SKIP_BOARD_UNITS:
+                continue
+            cid = norm_champ_id(raw_champ)
+            if cid not in champ_by_id:
+                continue
+            slot_idx = int(slot.get("index", 0))
+            row = max(0, min(3, slot_idx // 7))
+            col = max(0, min(6, slot_idx % 7))
+            if (row, col) in seen_coords:
+                continue
+            seen_coords.add((row, col))
+            stars = int(slot.get("star") or 2)
+            raw_items = slot.get("items") or []
+            for it in raw_items:
+                if it in EMBLEM_ITEM_TO_TRAIT_KEY:
+                    emblem_trait_keys.append(EMBLEM_ITEM_TO_TRAIT_KEY[it])
+            item_ids = map_item_ids(raw_items)[:3]
+            is_carry = len(item_ids) >= 2 or stars >= 3
+            final_units.append({
+                "championId": cid,
+                "row": row,
+                "col": col,
+                "isCarry": is_carry,
+                "targetStars": stars,
+                "itemIds": item_ids,
+            })
+
+        if not final_units:
+            continue
+
+        # 기존 덱의 isCarry 힌트 유지 (아이템 0~1개 탱커가 carry로 마킹된 경우 등)
+        prev_carry_ids = {u["championId"] for u in prev_d.get("finalUnits", []) if u.get("isCarry")}
+        for u in final_units:
+            if u["championId"] in prev_carry_ids:
+                u["isCarry"] = True
+        if not any(u["isCarry"] for u in final_units):
+            best_u = max(
+                final_units,
+                key=lambda u: (len(u["itemIds"]), u["targetStars"], champ_by_id.get(u["championId"], {}).get("cost", 1)),
+            )
+            best_u["isCarry"] = True
+
+        traits = compute_active_traits(
+            [u["championId"] for u in final_units],
+            champ_by_id,
+            trait_by_name,
+            trait_by_key=trait_by_key,
+            emblem_trait_keys=emblem_trait_keys,
+        ) or prev_d.get("traits", [])
+
+        raw_augs = (g.get("data") or {}).get("augments") or []
+        rec_augs = [aug_by_key.get(ak, ak) for ak in raw_augs if ak]
+        # 영웅 증강 덱이면 영웅 증강 이름을 맨 앞에 유지
+        if name.startswith("[영웅] "):
+            hero_aug_name = name.replace("[영웅] ", "", 1).strip()
+            # 괄호/챔피언명 분리 없이 기존 첫 증강 또는 영웅명 유지
+            if prev_d.get("recommendedAugments"):
+                first_prev = prev_d["recommendedAugments"][0]
+                if first_prev not in rec_augs:
+                    rec_augs = [first_prev] + rec_augs[:3]
+            elif hero_aug_name not in rec_augs:
+                rec_augs = [hero_aug_name] + rec_augs[:3]
+        if not rec_augs:
+            rec_augs = prev_d.get("recommendedAugments", ["전투 증강", "아이템 증강", "골드/리롤 증강"])
+
+        stat_match = match_live_stats(name, final_units, meta_decks_stats, ingame_to_app_id)
+        if stat_match and stat_match.get("avgPlacement"):
+            avg_place = f"{float(stat_match['avgPlacement']):.2f}"
+        elif prev_d.get("avgPlace"):
+            avg_place = prev_d["avgPlace"]
+        else:
+            avg_place = {"S": "3.85", "A": "4.05", "B": "4.25", "C": "4.45"}.get(tier, "4.20")
+
+        playstyle = prev_d.get("playstyle")
+        if not playstyle:
+            reroll_lv = stat_match.get("rerollPeakLevel") if stat_match else None
+            pace = stat_match.get("levelingPace") if stat_match else None
+            has_1cost_3 = any(
+                u["targetStars"] >= 3 and champ_by_id.get(u["championId"], {}).get("cost", 3) <= 1
+                for u in final_units
+            )
+            has_2cost_3 = any(
+                u["targetStars"] >= 3 and champ_by_id.get(u["championId"], {}).get("cost", 3) == 2
+                for u in final_units
+            )
+            has_3cost_3 = any(
+                u["targetStars"] >= 3 and champ_by_id.get(u["championId"], {}).get("cost", 3) == 3
+                for u in final_units
+            )
+            if has_1cost_3 or reroll_lv == 5:
+                playstyle = "5~6렙 리롤"
+            elif has_2cost_3 or reroll_lv == 6:
+                playstyle = "6렙 리롤"
+            elif has_3cost_3 or reroll_lv == 7:
+                playstyle = "7렙 리롤"
+            elif pace == "fast9":
+                playstyle = "패스트 9"
+            else:
+                playstyle = "패스트 8"
+
+        if prev_d.get("levelLineups"):
+            level_lineups = sync_existing_level_lineups(prev_d["levelLineups"], final_units, champ_by_id)
+        else:
+            level_lineups = build_level_lineups_from_final(final_units, champ_by_id)
+
+        guide_tips = prev_d.get("guideTips")
+        if not guide_tips:
+            carries_ko = [
+                champ_by_id[u["championId"]]["name"]
+                for u in final_units
+                if u["isCarry"] and u["championId"] in champ_by_id
+            ][:2]
+            carry_label = "·".join(carries_ko) if carries_ko else "메인 캐리"
+            if stat_match:
+                guide_tips = (
+                    f"{playstyle} 운영 · 최근 {int(stat_match.get('plays', 0)):,}판 기준 "
+                    f"Top4 {stat_match.get('topRate', 50):.1f}% · {carry_label} 핵심 아이템을 우선 제작하세요."
+                )
+            else:
+                guide_tips = f"{playstyle} 운영 · {carry_label} 핵심 3신기를 우선 맞추고 시너지 배치를 유지하세요."
+
+        decks_out.append({
+            "id": deck_id,
+            "name": name,
+            "tier": tier,
+            "playstyle": playstyle,
+            "difficulty": prev_d.get("difficulty", "보통"),
+            "avgPlace": avg_place,
+            "teamCode": prev_d.get("teamCode") or f"01{deck_id.replace('-', '')}TFTSet{season_num}",
+            "traits": traits,
+            "finalUnits": final_units,
+            "levelLineups": level_lineups,
+            "recommendedAugments": rec_augs[:4],
+            "guideTips": guide_tips,
+        })
+
+    print(
+        f"[LoLCHESS] Loaded Set {season_num} ({patch_ver}): "
+        f"{len(decks_out)} decks, {len(champions_out)} champions, live_stats={len(meta_decks_stats)}",
+        flush=True,
+    )
+    return {
+        "updatedAt": now_kst_iso(),
+        "patch": patch_ver,
+        "source": f"LoLCHESS.GG TFT Season {season_num} ({patch_ver}) Auto-Updated Meta",
+        "champions": champions_out,
+        "decks": decks_out,
+    }
 
 
 def normalize_champ_key(api_name: str) -> str:
@@ -282,7 +928,6 @@ def build_level_lineups(final_units: list[dict]) -> dict[str, list[dict]]:
     lineups: dict[str, list[dict]] = {}
     for lv in (5, 6, 7, 8, 9, 10):
         subset = ordered[: min(lv, len(ordered))]
-        # 저레벨에서는 성급을 현실적으로 조정
         adjusted = []
         for u in subset:
             stars = u["targetStars"]
@@ -359,7 +1004,6 @@ def aggregate_meta_decks(
                     "itemIds": item_ids[:3],
                 })
 
-            # Top-4 보드만 메타 덱 클러스터링에 반영
             if placement > 4:
                 continue
 
@@ -473,7 +1117,6 @@ def aggregate_meta_decks(
             "guideTips": f"KR 상위 티어 최근 {len(boards)}판 Top-4 집계 · 평균 {avg_place:.2f}위 · {carry_name} 핵심 아이템을 우선 제작하세요.",
         })
 
-    # 챔피언 도감 정보도 함께 번들링 (신규 시즌 챔피언도 앱 수정 없이 바로 표시!)
     champions_out = []
     for cid, ch in seen_champions.items():
         rec_items = [it for it, _ in global_champ_items[cid].most_common(6)]
@@ -490,9 +1133,8 @@ def aggregate_meta_decks(
             "unlockCondition": ch.get("unlockCondition"),
         })
 
-    kst = datetime.timezone(datetime.timedelta(hours=9))
     return {
-        "updatedAt": datetime.datetime.now(kst).strftime("%Y-%m-%d %H:%M KST"),
+        "updatedAt": now_kst_iso(),
         "patch": latest_patch,
         "source": "Riot Official TFT Match API (KR Challenger/GM)",
         "champions": champions_out,
@@ -501,62 +1143,77 @@ def aggregate_meta_decks(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Riot Official TFT Meta JSON Generator")
+    parser = argparse.ArgumentParser(description="TFT Overlay Meta JSON Auto-Updater")
+    parser.add_argument("--source", choices=["auto", "lolchess", "riot"], default="auto", help="Meta data source")
     parser.add_argument("--output", default="meta/meta_decks.json", help="Output JSON path")
+    parser.add_argument("--existing", default="", help="Existing meta JSON path to preserve curated tips/lineups")
     parser.add_argument("--platform", default="kr", help="Riot platform routing (default: kr)")
     parser.add_argument("--regional", default="asia", help="Riot regional routing (default: asia)")
-    parser.add_argument("--max-matches", type=int, default=45, help="Max recent high-elo matches to analyze")
-    parser.add_argument("--sample", action="store_true", help="Skip Riot API key and validate static metadata only")
+    parser.add_argument("--max-matches", type=int, default=45, help="Max recent high-elo matches (Riot API mode)")
+    parser.add_argument("--sample", action="store_true", help="Skip network fetch and refresh timestamp only")
     args = parser.parse_args()
 
     unlock_path = Path(__file__).parent / "unlock_conditions.json"
     unlock_map = json.loads(unlock_path.read_text(encoding="utf-8")) if unlock_path.exists() else {}
 
-    latest_patch, champ_lookup, trait_lookup = fetch_static_metadata(unlock_map)
+    out_path = Path(args.output)
+    existing_path = Path(args.existing) if args.existing else out_path
+    existing_bundle = None
+    if existing_path.exists():
+        existing_bundle = json.loads(existing_path.read_text(encoding="utf-8"))
 
-    api_key = os.environ.get("RIOT_API_KEY", "").strip()
-    if args.sample or not api_key:
-        print("[Notice] RIOT_API_KEY not set or --sample requested -> keeping existing decks / writing metadata header.", flush=True)
-        out_path = Path(args.output)
+    if args.sample:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        if out_path.exists():
-            existing = json.loads(out_path.read_text(encoding="utf-8"))
-            existing["patch"] = latest_patch
-            existing["updatedAt"] = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST")
-            out_path.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
-            print(f"[Sample] Refreshed patch={latest_patch} in {out_path}", flush=True)
+        if existing_bundle:
+            existing_bundle["updatedAt"] = now_kst_iso()
+            out_path.write_text(json.dumps(existing_bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            print(f"[Sample] Refreshed updatedAt in {out_path}", flush=True)
             return
         sample_payload = {
-            "updatedAt": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
-            "patch": latest_patch,
-            "source": "Sample (Set RIOT_API_KEY secret in GitHub Actions to enable live KR Challenger stats)",
+            "updatedAt": now_kst_iso(),
+            "patch": "v19.2b",
+            "source": "Sample",
             "champions": [],
             "decks": [],
         }
-        out_path.write_text(json.dumps(sample_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        out_path.write_text(json.dumps(sample_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         print(f"[Sample] Wrote placeholder to {out_path}", flush=True)
         return
 
-    matches = fetch_high_elo_matches(
-        api_key=api_key,
-        platform=args.platform,
-        regional=args.regional,
-        max_matches=args.max_matches,
-    )
-    if not matches:
-        print("[Error] No matches fetched from Riot API. Check if RIOT_API_KEY is valid/unexpired.", file=sys.stderr)
-        sys.exit(1)
+    bundle = None
+    if args.source in ("auto", "lolchess"):
+        try:
+            bundle = fetch_lolchess_bundle(unlock_map=unlock_map, existing_bundle=existing_bundle)
+        except Exception as e:
+            print(f"[LoLCHESS] Fetch failed: {e}", flush=True)
+            if args.source == "lolchess":
+                sys.exit(1)
 
-    bundle = aggregate_meta_decks(
-        matches=matches,
-        latest_patch=latest_patch,
-        champ_lookup=champ_lookup,
-        trait_lookup=trait_lookup,
-        unlock_map=unlock_map,
-    )
-    out_path = Path(args.output)
+    if bundle is None:
+        api_key = os.environ.get("RIOT_API_KEY", "").strip()
+        if not api_key:
+            print("[Error] Both LoLCHESS fetch failed and RIOT_API_KEY is not set.", file=sys.stderr)
+            sys.exit(1)
+        latest_patch, champ_lookup, trait_lookup = fetch_static_metadata(unlock_map)
+        matches = fetch_high_elo_matches(
+            api_key=api_key,
+            platform=args.platform,
+            regional=args.regional,
+            max_matches=args.max_matches,
+        )
+        if not matches:
+            print("[Error] No matches fetched from Riot API.", file=sys.stderr)
+            sys.exit(1)
+        bundle = aggregate_meta_decks(
+            matches=matches,
+            latest_patch=latest_patch,
+            champ_lookup=champ_lookup,
+            trait_lookup=trait_lookup,
+            unlock_map=unlock_map,
+        )
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2), encoding="utf-8")
+    out_path.write_text(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"[Done] Wrote {len(bundle['decks'])} meta decks & {len(bundle['champions'])} champions to {out_path}", flush=True)
 
 
