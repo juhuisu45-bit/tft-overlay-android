@@ -362,10 +362,10 @@ def sync_existing_level_lineups(
                     new_u["isCarry"] = fu["isCarry"]
                     new_u["targetStars"] = fu["targetStars"]
                     new_u["itemIds"] = list(fu["itemIds"])
-                elif fu["itemIds"] and len(u.get("itemIds", [])) < len(fu["itemIds"]):
-                    # 누락된 3번째 코어 아이템(예: 푸른 파수꾼) 보완
+                elif lv >= 7 and u.get("itemIds") and fu["itemIds"] and len(u.get("itemIds", [])) < len(fu["itemIds"]):
+                    # Lv.7 이상에서 기존 아이템이 최종템의 부분집합일 때만 누락된 3번째 코어 아이템 보완 (Lv.5~6 빈 슬롯 중복 복사 방지)
                     if set(u.get("itemIds", [])).issubset(set(fu["itemIds"])):
-                        new_u["itemIds"] = list(fu["itemIds"][: 2 if lv <= 5 else 3])
+                        new_u["itemIds"] = list(fu["itemIds"][:3])
                 synced.append(new_u)
             else:
                 synced.append(dict(u))
