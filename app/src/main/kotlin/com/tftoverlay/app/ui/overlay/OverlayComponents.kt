@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -193,7 +194,6 @@ private fun HexagonFrameBox(
       val cx = size.width / 2f
       val cy = size.height / 2f
       val rOuter = min(size.width / sqrt(3f), size.height / 2f) * 0.96f
-      val rInner = rOuter * 0.87f
       val outerPath = Path().apply {
         for (i in 0 until 6) {
           val a = Math.toRadians((60 * i - 30).toDouble())
@@ -203,17 +203,7 @@ private fun HexagonFrameBox(
         }
         close()
       }
-      val innerPath = Path().apply {
-        for (i in 0 until 6) {
-          val a = Math.toRadians((60 * i - 30).toDouble())
-          val px = cx + rInner * cos(a).toFloat()
-          val py = cy + rInner * sin(a).toFloat()
-          if (i == 0) moveTo(px, py) else lineTo(px, py)
-        }
-        close()
-      }
-      drawPath(outerPath, color = borderColor, style = Stroke(width = 4.2f))
-      drawPath(innerPath, color = Color(0xFF0E1016), style = Stroke(width = 2.0f))
+      drawPath(outerPath, color = borderColor, style = Stroke(width = 3.6f))
     }
   }
 }
@@ -248,29 +238,42 @@ fun FloatingBubbleContent(
           onDragBy(dragAmount.x, dragAmount.y)
         }
       }
-      .clickable { onTap() }
+      .clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null
+      ) { onTap() }
       .padding(2.dp)
   ) {
-    HexagonFrameBox(
-      widthDp = 50,
-      heightDp = 54,
-      backgroundColor = Color(0xFF1A1E2B)
-    ) {
-      if (!customIconPath.isNullOrBlank() && File(customIconPath).exists()) {
-        val req = remember(customIconPath, customIconVersion) {
-          ImageRequest.Builder(context)
-            .data(File(customIconPath))
-            .memoryCacheKey("$customIconPath#$customIconVersion")
-            .diskCacheKey("$customIconPath#$customIconVersion")
-            .build()
-        }
+    if (!customIconPath.isNullOrBlank() && File(customIconPath).exists()) {
+      val req = remember(customIconPath, customIconVersion) {
+        ImageRequest.Builder(context)
+          .data(File(customIconPath))
+          .memoryCacheKey("$customIconPath#$customIconVersion")
+          .diskCacheKey("$customIconPath#$customIconVersion")
+          .build()
+      }
+      Box(
+        modifier = Modifier
+          .size(width = 50.dp, height = 54.dp)
+          .clip(PointyHexagonShape)
+          .background(Color.Transparent),
+        contentAlignment = Alignment.Center
+      ) {
         AsyncImage(
           model = req,
           contentDescription = "커스텀 오버레이 아이콘",
           contentScale = ContentScale.Crop,
           modifier = Modifier.fillMaxSize()
         )
-      } else {
+      }
+    } else {
+      Box(
+        modifier = Modifier
+          .size(width = 50.dp, height = 54.dp)
+          .clip(PointyHexagonShape)
+          .background(Color(0xFF1A1E2B)),
+        contentAlignment = Alignment.Center
+      ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
             text = "TFT",
@@ -691,7 +694,7 @@ fun OverlayPanelContent(
       }
     }
 
-    // 좌상단 겹치는 육각형 X 버튼 (영상 00:07~00:31 동일 디자인 · 탭하면 아이콘으로 축소)
+    // 좌상단 겹치는 육각형 X 버튼 (탭하면 아이콘으로 축소, 터치 시 네모 리플 제거)
     if (!embeddedMode) {
       HexagonFrameBox(
         widthDp = 44,
@@ -700,7 +703,10 @@ fun OverlayPanelContent(
         borderColor = LolchessHexGold,
         modifier = Modifier
           .align(Alignment.TopStart)
-          .clickable { onCollapse() }
+          .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null
+          ) { onCollapse() }
       ) {
         Icon(
           imageVector = Icons.Default.Close,
