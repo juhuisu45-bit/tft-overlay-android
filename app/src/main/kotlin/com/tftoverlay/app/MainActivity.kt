@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,18 +19,22 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.tftoverlay.app.data.LocalPrefsStore
+import com.tftoverlay.app.data.TftRepository
 import com.tftoverlay.app.overlay.OverlayService
 import com.tftoverlay.app.overlay.OverlayStateStore
 import com.tftoverlay.app.sync.MetaSyncScheduler
 import com.tftoverlay.app.ui.main.DashboardScreen
 import com.tftoverlay.app.ui.theme.TFTOverlayTheme
 import com.tftoverlay.app.util.CustomIconManager
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
   private val hasOverlayPermissionState = mutableStateOf(false)
   private val hasNotificationPermissionState = mutableStateOf(true)
+  private var lastFreshnessCheckMs = 0L
 
   private val notificationPermissionLauncher = registerForActivityResult(
     ActivityResultContracts.RequestPermission()
@@ -117,6 +123,43 @@ class MainActivity : ComponentActivity() {
   override fun onResume() {
     super.onResume()
     refreshPermissions()
+    checkRemoteMetaFreshnessIfIdle()
+  }
+
+  /**
+   * 오버레이가 꺼져 있는 메인 화면 진입 시에만 GitHub에 PC가 새로 올린 메타가 있는지 초경량(ETag) 확인.
+   * 인게임(오버레이 실행 중)에는 절대 네트워크를 쓰지 않습니다(0B 유지).
+   */
+  private fun checkRemoteMetaFreshnessIfIdle() {
+    if (OverlayStateStore.isOverlayRunning.value || OverlayStateStore.isMetaSyncing.value) return
+    val now = System.currentTimeMillis()
+    if (now - lastFreshnessCheckMs < 5 * 60 * 1000L) return
+    val syncConfig = LocalPrefsStore.loadAutoSyncConfig(this)
+    if (!syncConfig.enabled) return
+    if (syncConfig.wifiOnly && !isOnWifi()) return
+
+    lastFreshnessCheckMs = now
+    lifecycleScope.launch {
+      OverlayStateStore.setMetaSyncing(true)
+      try {
+        val updated = TftRepository.syncIfRemoteMetaNewer(this@MainActivity, syncConfig)
+        if (updated != null) {
+          LocalPrefsStore.saveAutoSyncConfig(this@MainActivity, updated)
+          OverlayStateStore.updateAutoSyncConfig(updated)
+          OverlayStateStore.bumpDeckDataVersion()
+          Toast.makeText(this@MainActivity, "최신 추천 덱 메타가 자동 반영되었습니다!", Toast.LENGTH_SHORT).show()
+        }
+      } finally {
+        OverlayStateStore.setMetaSyncing(false)
+      }
+    }
+  }
+
+  private fun isOnWifi(): Boolean {
+    val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+    val active = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(active) ?: return false
+    return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
   }
 
   private fun refreshPermissions() {

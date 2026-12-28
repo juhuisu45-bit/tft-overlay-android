@@ -1315,6 +1315,9 @@ object TftRepository {
   @Volatile
   private var bundledUpdatedAt: String = ""
 
+  @Volatile
+  private var currentMetaUpdatedAt: String = ""
+
   /**
    * APK에 내장된 롤체지지 시즌 19 전체 41개 덱 + 챔피언 번들을 최초 1회 로드.
    */
@@ -1385,8 +1388,70 @@ object TftRepository {
     val parsedDecks = parseRemoteMetaDecks(rawJson)
     if (parsedDecks.isNotEmpty()) {
       remoteDecksOverride = parsedDecks
+      if (bundle.updatedAt.isNotBlank()) {
+        currentMetaUpdatedAt = bundle.updatedAt
+      }
     }
     return parsedDecks
+  }
+
+  /**
+   * 앱 메인 화면을 열었을 때 GitHub(meta_decks.json)에 PC가 새로 올린 메타가 있는지 초경량(ETag) 확인.
+   * 변경 없으면 HTTP 304로 즉시 종료(0B 본문), 더 최신 updatedAt이 있으면 자동 반영 + 아이콘 캐시!
+   */
+  suspend fun syncIfRemoteMetaNewer(
+    context: Context,
+    currentConfig: AutoSyncConfig
+  ): AutoSyncConfig? = withContext(Dispatchers.IO) {
+    val customUrl = normalizeRemoteMetaUrl(currentConfig.remoteMetaUrl)
+    if (!customUrl.startsWith("http://") && !customUrl.startsWith("https://")) return@withContext null
+
+    try {
+      val savedEtag = LocalPrefsStore.loadRemoteMetaEtag(context)
+      val conn = (URL(customUrl).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 5000
+        readTimeout = 8000
+        if (!savedEtag.isNullOrBlank()) {
+          setRequestProperty("If-None-Match", savedEtag)
+        }
+      }
+
+      if (conn.responseCode == HttpURLConnection.HTTP_NOT_MODIFIED) {
+        return@withContext null
+      }
+      if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+        return@withContext null
+      }
+
+      val newEtag = conn.getHeaderField("ETag")
+      val raw = conn.inputStream.bufferedReader().use { it.readText() }
+      val bundle = json.decodeFromString(RemoteMetaBundle.serializer(), raw)
+      if (!newEtag.isNullOrBlank()) {
+        LocalPrefsStore.saveRemoteMetaEtag(context, newEtag)
+      }
+
+      // 이미 같은 버전이거나 더 오래된 원격 데이터면 덮어쓰지 않음
+      if (currentMetaUpdatedAt.isNotBlank() && bundle.updatedAt.isNotBlank() && bundle.updatedAt <= currentMetaUpdatedAt) {
+        return@withContext null
+      }
+
+      val parsed = applyRemoteMetaBundle(raw)
+      if (parsed.isEmpty()) return@withContext null
+
+      File(context.filesDir, REMOTE_META_CACHE_FILE).writeText(raw)
+      val cachedIcons = prefetchAllIcons(context)
+      val nowLabel = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM/dd HH:mm"))
+      val todayIso = java.time.LocalDate.now().toString()
+      val summary = "$nowLabel (최신 자동 감지) 완료 · 원격 메타 ${parsed.size}덱 반영 · 아이콘 ${cachedIcons}종"
+
+      currentConfig.copy(
+        lastSyncLabel = summary,
+        lastSyncedDate = todayIso,
+        remoteDeckCount = parsed.size
+      )
+    } catch (_: Exception) {
+      null
+    }
   }
 
   fun parseRemoteMetaDecks(rawJson: String): List<TftDeck> {

@@ -37,6 +37,7 @@ object LocalPrefsStore {
   private const val KEY_COLLAPSE_ON_OUTSIDE_TOUCH = "overlay_collapse_on_outside_touch"
   private const val KEY_EDGE_SNAP_ENABLED = "overlay_edge_snap_enabled"
   private const val KEY_AUTO_DIM_BUBBLE = "overlay_auto_dim_bubble"
+  private const val KEY_REMOTE_META_ETAG = "remote_meta_etag"
 
   private const val DEFAULT_REMOTE_META_URL =
     "https://raw.githubusercontent.com/juhuisu45-bit/tft-overlay-android/main/meta/meta_decks.json"
@@ -118,6 +119,15 @@ object LocalPrefsStore {
       .putBoolean(KEY_COLLAPSE_ON_OUTSIDE_TOUCH, settings.collapseOnOutsideTouch)
       .putBoolean(KEY_EDGE_SNAP_ENABLED, settings.edgeSnapEnabled)
       .putBoolean(KEY_AUTO_DIM_BUBBLE, settings.autoDimBubble)
+      .apply()
+  }
+
+  fun loadRemoteMetaEtag(context: Context): String? =
+    prefs(context).getString(KEY_REMOTE_META_ETAG, null)
+
+  fun saveRemoteMetaEtag(context: Context, etag: String?) {
+    prefs(context).edit()
+      .putString(KEY_REMOTE_META_ETAG, etag)
       .apply()
   }
 }
