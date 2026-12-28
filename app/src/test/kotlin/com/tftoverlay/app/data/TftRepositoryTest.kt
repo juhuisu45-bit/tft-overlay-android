@@ -51,11 +51,14 @@ class TftRepositoryTest {
   }
 
   @Test
-  fun midnightDelay_calculatesExactTimeUntilNext0000() {
-    val now = LocalDateTime.of(2026, 12, 28, 22, 30, 0)
-    val delayMs = MetaSyncScheduler.calculateDelayMillisUntilMidnight(now)
-    assertEquals(90 * 60 * 1000L, delayMs)
-    assertEquals("12/29 00:00", MetaSyncScheduler.nextMidnightDisplayLabel(now))
+  fun midnightDelay_calculatesExactTimeUntilNext0700() {
+    val evening = LocalDateTime.of(2026, 12, 28, 22, 30, 0)
+    assertEquals(510 * 60 * 1000L, MetaSyncScheduler.calculateDelayMillisUntilNextSync(evening))
+    assertEquals("12/29 07:00", MetaSyncScheduler.nextSyncDisplayLabel(evening))
+
+    val earlyMorning = LocalDateTime.of(2026, 12, 29, 6, 0, 0)
+    assertEquals(60 * 60 * 1000L, MetaSyncScheduler.calculateDelayMillisUntilNextSync(earlyMorning))
+    assertEquals("12/29 07:00", MetaSyncScheduler.nextSyncDisplayLabel(earlyMorning))
   }
 
   @Test

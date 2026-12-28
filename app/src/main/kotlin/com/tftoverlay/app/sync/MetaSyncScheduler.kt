@@ -13,21 +13,31 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
 /**
- * 매일 밤 12시(00:00) Wi-Fi 또는 인터넷 연결 시 자동 메타 업데이트를 예약하는 WorkManager 스케줄러.
+ * 매일 아침 7시(07:00) Wi-Fi 또는 인터넷 연결 시 자동 메타 업데이트를 예약하는 WorkManager 스케줄러.
  */
 object MetaSyncScheduler {
   private const val UNIQUE_MIDNIGHT_WORK = "tft_midnight_meta_sync"
+  private const val TARGET_HOUR = 7
+  private const val TARGET_MINUTE = 0
 
-  fun calculateDelayMillisUntilMidnight(now: LocalDateTime = LocalDateTime.now()): Long {
-    val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
-    return Duration.between(now, nextMidnight).toMillis().coerceAtLeast(60_000L)
+  fun calculateDelayMillisUntilNextSync(now: LocalDateTime = LocalDateTime.now()): Long {
+    val todayTarget = now.toLocalDate().atTime(TARGET_HOUR, TARGET_MINUTE)
+    val nextTarget = if (now.isBefore(todayTarget)) todayTarget else todayTarget.plusDays(1)
+    return Duration.between(now, nextTarget).toMillis().coerceAtLeast(60_000L)
   }
 
-  fun nextMidnightDisplayLabel(now: LocalDateTime = LocalDateTime.now()): String {
-    val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
-    val fmt = DateTimeFormatter.ofPattern("MM/dd 00:00")
-    return nextMidnight.format(fmt)
+  fun nextSyncDisplayLabel(now: LocalDateTime = LocalDateTime.now()): String {
+    val todayTarget = now.toLocalDate().atTime(TARGET_HOUR, TARGET_MINUTE)
+    val nextTarget = if (now.isBefore(todayTarget)) todayTarget else todayTarget.plusDays(1)
+    val fmt = DateTimeFormatter.ofPattern("MM/dd HH:mm")
+    return nextTarget.format(fmt)
   }
+
+  fun calculateDelayMillisUntilMidnight(now: LocalDateTime = LocalDateTime.now()): Long =
+    calculateDelayMillisUntilNextSync(now)
+
+  fun nextMidnightDisplayLabel(now: LocalDateTime = LocalDateTime.now()): String =
+    nextSyncDisplayLabel(now)
 
   fun applySchedule(context: Context, enabled: Boolean, wifiOnly: Boolean) {
     val wm = WorkManager.getInstance(context.applicationContext)

@@ -1500,7 +1500,7 @@ object TftRepository {
     isAutoTrigger: Boolean
   ): AutoSyncConfig = withContext(Dispatchers.IO) {
     val nowLabel = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM/dd HH:mm"))
-    val triggerTag = if (isAutoTrigger) "자정 자동" else "수동"
+    val triggerTag = if (isAutoTrigger) "아침 7시 자동" else "수동"
     var latestVersion = currentConfig.ddragonVersion
     var remoteCount = currentConfig.remoteDeckCount
     val statusParts = mutableListOf<String>()

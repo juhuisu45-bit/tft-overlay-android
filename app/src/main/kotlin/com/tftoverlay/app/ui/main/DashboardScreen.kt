@@ -162,7 +162,7 @@ fun DashboardScreen(
             fontWeight = FontWeight.ExtraBold
           )
           Text(
-            text = "v$installedVersion · 패치 ${autoSyncConfig.ddragonVersion} · 자정 자동 업데이트",
+            text = "v$installedVersion · 패치 ${autoSyncConfig.ddragonVersion} · 아침 7시 자동 업데이트",
             color = TextSecondary,
             fontSize = 11.sp
           )
@@ -290,9 +290,9 @@ fun DashboardScreen(
           }
         }
 
-        // 밤 12시 자동 메타 업데이트 카드
+        // 아침 7시 자동 메타 업데이트 카드
         item {
-          SectionCard(title = "메타 자동 업데이트 (매일 밤 12시)") {
+          SectionCard(title = "메타 자동 업데이트 (매일 아침 7시)") {
             Row(
               modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
@@ -302,7 +302,7 @@ fun DashboardScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                   Icon(Icons.Default.Schedule, contentDescription = null, tint = HextechCyan, modifier = Modifier.size(15.dp))
                   Spacer(modifier = Modifier.width(5.dp))
-                  Text("매일 밤 12:00 자동 업데이트", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                  Text("매일 아침 07:00 자동 업데이트", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(
                   text = if (autoSyncConfig.enabled) {
