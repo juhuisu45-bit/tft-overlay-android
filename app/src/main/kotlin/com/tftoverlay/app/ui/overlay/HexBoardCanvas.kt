@@ -93,28 +93,28 @@ fun HexBoardCanvas(
   BoxWithConstraints(
     modifier = modifier
       .fillMaxWidth()
-      .height(if (isLandscape) 174.dp else 210.dp)
-      .background(Color(0xFF10131A), RoundedCornerShape(10.dp))
-      .border(1.dp, HextechBorder.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
-      .padding(horizontal = 6.dp, vertical = 10.dp)
+      .height(if (isLandscape) 158.dp else 196.dp)
+      .background(Color(0xFF10131A), RoundedCornerShape(8.dp))
+      .border(1.dp, HextechBorder.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+      .padding(horizontal = 4.dp, vertical = 5.dp)
   ) {
     val density = LocalDensity.current
     val widthPx = with(density) { maxWidth.toPx() }
     val heightPx = with(density) { maxHeight.toPx() }
 
     val radiusByW = widthPx / (7.55f * sqrt(3f))
-    val radiusByH = (heightPx - 14f) / (rows * 1.52f + 0.65f)
+    val radiusByH = (heightPx - 10f) / (rows * 1.48f + 0.58f)
     val radius = minOf(radiusByW, radiusByH)
     val hexW = sqrt(3f) * radius
     val totalGridW = hexW * (cols + 0.5f)
-    val totalGridH = radius * (1.52f * (rows - 1) + 2f)
+    val totalGridH = radius * (1.48f * (rows - 1) + 2f)
     val startX = (widthPx - totalGridW) / 2f + hexW / 2f
     val startY = (heightPx - totalGridH) / 2f + radius
 
     fun hexCenter(r: Int, c: Int): Offset {
       val rowOffset = if (r % 2 == 1) hexW / 2f else 0f
       val cx = startX + c * hexW + rowOffset
-      val cy = startY + r * (radius * 1.52f)
+      val cy = startY + r * (radius * 1.48f)
       return Offset(cx, cy)
     }
 
@@ -271,7 +271,7 @@ fun HexBoardCanvas(
                   contentDescription = item.name,
                   contentScale = ContentScale.Crop,
                   modifier = Modifier
-                    .size(13.dp)
+                    .size(if (isLandscape) 11.dp else 13.dp)
                     .clip(RoundedCornerShape(2.dp))
                     .border(0.8.dp, HextechGold.copy(alpha = 0.9f), RoundedCornerShape(2.dp))
                     .background(HextechBg)

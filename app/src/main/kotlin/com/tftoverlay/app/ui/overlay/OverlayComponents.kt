@@ -537,7 +537,7 @@ fun OverlayPanelContent(
     minOf(385, (screenH * 0.48f).toInt().coerceAtLeast(280))
   }
   val detailHeightDp = if (isLandscape) {
-    (screenH * 0.80f).toInt().coerceIn(260, 340)
+    (screenH * 0.88f).toInt().coerceIn(300, 360)
   } else {
     minOf(settings.panelSize.heightDp, (screenH * 0.62f).toInt().coerceAtLeast(360))
   }
@@ -594,8 +594,8 @@ fun OverlayPanelContent(
               .padding(
                 start = if (embeddedMode) 10.dp else 44.dp,
                 end = 8.dp,
-                top = 8.dp,
-                bottom = 8.dp
+                top = 5.dp,
+                bottom = 5.dp
               ),
             verticalAlignment = Alignment.CenterVertically
           ) {
@@ -1083,12 +1083,12 @@ private fun DedicatedDeckDetailView(
   }
 
   Column(modifier = if (fillRemaining) Modifier.fillMaxSize() else Modifier.fillMaxWidth().wrapContentHeight()) {
-    // 상단 고정 블록 (덱 제목 + 최종 챔피언 스트립)
+    // 상단 고정 블록 (배치툴이 열려 있으면 얇게 압축해서 4열 육각 배치도 전체가 한눈에 보이게!)
     Column(
       modifier = Modifier
         .fillMaxWidth()
         .background(LolchessPanelBg)
-        .padding(horizontal = 8.dp, vertical = 6.dp)
+        .padding(horizontal = 8.dp, vertical = if (isBuilderExpanded) 3.dp else 6.dp)
     ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1099,7 +1099,7 @@ private fun DedicatedDeckDetailView(
         Text(
           text = deck.name,
           color = Color.White,
-          fontSize = 12.5.sp,
+          fontSize = if (isBuilderExpanded) 11.5.sp else 12.5.sp,
           fontWeight = FontWeight.Bold,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
@@ -1122,7 +1122,7 @@ private fun DedicatedDeckDetailView(
         }
       }
 
-      Spacer(modifier = Modifier.height(4.dp))
+      Spacer(modifier = Modifier.height(if (isBuilderExpanded) 2.dp else 4.dp))
 
       Row(
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -1136,6 +1136,7 @@ private fun DedicatedDeckDetailView(
             ChampionPortraitStripTile(
               unit = unit,
               champion = champ,
+              compact = isBuilderExpanded,
               onClick = { onChampionClick(champ) }
             )
           }
@@ -1143,21 +1144,21 @@ private fun DedicatedDeckDetailView(
       }
     }
 
-    // '배치툴 ▾ / ▴' 토글 바 (영상 00:15~00:31 중앙 접기/펼치기 바)
+    // '배치툴 ▾ / ▴' 초슬림 토글 바
     HorizontalDivider(color = LolchessDivider, thickness = 1.dp)
     Row(
       modifier = Modifier
         .fillMaxWidth()
         .background(LolchessSurface)
         .clickable { onToggleBuilder() }
-        .padding(vertical = 6.dp),
+        .padding(vertical = if (isBuilderExpanded) 3.dp else 5.dp),
       horizontalArrangement = Arrangement.Center,
       verticalAlignment = Alignment.CenterVertically
     ) {
       Text(
         text = "배치툴",
         color = Color(0xFFE5E7EB),
-        fontSize = 11.sp,
+        fontSize = 10.sp,
         fontWeight = FontWeight.SemiBold
       )
       Spacer(modifier = Modifier.width(2.dp))
@@ -1165,11 +1166,11 @@ private fun DedicatedDeckDetailView(
         imageVector = if (isBuilderExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
         contentDescription = "배치툴 열기/닫기",
         tint = Color(0xFFD1D5DB),
-        modifier = Modifier.size(16.dp)
+        modifier = Modifier.size(14.dp)
       )
     }
 
-    // '배치툴' 펼침 시 스크롤 가능한 상세 콘텐츠
+    // '배치툴' 펼침 시 스크롤 가능한 상세 콘텐츠 (4열 배치도 전체가 스크롤 없이 한눈에 들어오도록 슬림 배치)
     if (isBuilderExpanded) {
       HorizontalDivider(color = LolchessDivider, thickness = 1.dp)
       Column(
@@ -1177,10 +1178,10 @@ private fun DedicatedDeckDetailView(
           .fillMaxWidth()
           .weight(1f)
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+          .padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
       ) {
-        // 1. Lv.5 ~ Lv.10 탭 바
+        // 1. Lv.5 ~ Lv.10 초슬림 탭 바
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceEvenly
@@ -1191,16 +1192,16 @@ private fun DedicatedDeckDetailView(
               modifier = Modifier
                 .weight(1f)
                 .clickable { com.tftoverlay.app.overlay.OverlayStateStore.setSelectedLevelForDeck(deck.id, lv) }
-                .padding(top = 4.dp),
+                .padding(top = 2.dp),
               horizontalAlignment = Alignment.CenterHorizontally
             ) {
               Text(
                 text = "Lv.$lv",
                 color = if (active) Color.White else Color(0xFF7B8190),
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium
               )
-              Spacer(modifier = Modifier.height(5.dp))
+              Spacer(modifier = Modifier.height(3.dp))
               Box(
                 modifier = Modifier
                   .fillMaxWidth()
@@ -1620,21 +1621,25 @@ private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
 private fun ChampionPortraitStripTile(
   unit: DeckUnit,
   champion: ChampionInfo,
+  compact: Boolean = false,
   onClick: () -> Unit
 ) {
   val borderCol = costColor(champion.cost)
+  val tileW = if (compact) 34.dp else 39.dp
+  val portraitSize = if (compact) 33.dp else 38.dp
+  val itemSize = if (compact) 10.dp else 12.dp
   Column(
     modifier = Modifier
-      .width(39.dp)
+      .width(tileW)
       .clickable { onClick() },
     horizontalAlignment = Alignment.CenterHorizontally
   ) {
-    Box(modifier = Modifier.height(10.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.height(if (compact) 9.dp else 10.dp), contentAlignment = Alignment.Center) {
       if (unit.targetStars >= 3) {
         Text(
           text = "★★★",
           color = Color(0xFFFBBF24),
-          fontSize = 7.5.sp,
+          fontSize = if (compact) 7.sp else 7.5.sp,
           lineHeight = 8.sp,
           fontWeight = FontWeight.ExtraBold
         )
@@ -1643,9 +1648,9 @@ private fun ChampionPortraitStripTile(
 
     Box(
       modifier = Modifier
-        .size(38.dp)
+        .size(portraitSize)
         .clip(RoundedCornerShape(5.dp))
-        .border(1.6.dp, borderCol, RoundedCornerShape(5.dp))
+        .border(1.5.dp, borderCol, RoundedCornerShape(5.dp))
         .background(LolchessPanelBg)
     ) {
       CachedIconImage(
@@ -1662,8 +1667,8 @@ private fun ChampionPortraitStripTile(
       Text(
         text = champion.name,
         color = Color.White,
-        fontSize = 7.5.sp,
-        lineHeight = 8.5.sp,
+        fontSize = if (compact) 7.sp else 7.5.sp,
+        lineHeight = 8.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -1679,7 +1684,7 @@ private fun ChampionPortraitStripTile(
           modifier = Modifier
             .align(Alignment.TopEnd)
             .padding(1.5.dp)
-            .size(12.dp)
+            .size(if (compact) 10.dp else 12.dp)
             .clip(RoundedCornerShape(3.dp))
             .background(Color.Black.copy(alpha = 0.84f))
             .border(0.7.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(3.dp)),
@@ -1689,15 +1694,15 @@ private fun ChampionPortraitStripTile(
             imageVector = Icons.Default.Lock,
             contentDescription = "해금 필요",
             tint = Color.White,
-            modifier = Modifier.size(7.5.dp)
+            modifier = Modifier.size(if (compact) 6.5.dp else 7.5.dp)
           )
         }
       }
     }
 
-    Spacer(modifier = Modifier.height(2.dp))
+    Spacer(modifier = Modifier.height(if (compact) 1.dp else 2.dp))
     Row(
-      modifier = Modifier.height(13.dp),
+      modifier = Modifier.height(if (compact) 11.dp else 13.dp),
       horizontalArrangement = Arrangement.spacedBy(1.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1709,7 +1714,7 @@ private fun ChampionPortraitStripTile(
             contentDescription = item.name,
             decodeSizePx = 36,
             modifier = Modifier
-              .size(12.dp)
+              .size(itemSize)
               .clip(RoundedCornerShape(2.dp))
               .border(0.5.dp, LolchessHexGold.copy(alpha = 0.75f), RoundedCornerShape(2.dp))
           )
