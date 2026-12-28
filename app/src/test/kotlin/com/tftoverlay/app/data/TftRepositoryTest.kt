@@ -137,12 +137,28 @@ class TftRepositoryTest {
       parsed.forEach { deck ->
         assertEquals(listOf(5, 6, 7, 8, 9, 10), deck.levelLineups.keys.sorted())
         (deck.finalUnits + deck.levelLineups.values.flatten()).forEach { u ->
-          assertNotNull("Missing champ ${u.championId} in ${deck.name}", TftRepository.findChampion(u.championId))
+          val champ = TftRepository.findChampion(u.championId)
+          assertNotNull("Missing champ ${u.championId} in ${deck.name}", champ)
+          assertTrue(
+            "Champ ${champ!!.name} must use Season 19 portrait URL: ${champ.portraitUrl}",
+            champ.portraitUrl.startsWith("https://cdn.lolchess.gg/upload/images/champions/")
+          )
+          champ.unlockCondition?.let { cond ->
+            assertFalse("Placeholder unlock text on ${champ.name}: $cond", cond.contains("해금 조건 달성"))
+          }
           u.itemIds.forEach { itId ->
             assertNotNull("Missing item $itId in ${deck.name}", TftRepository.findCompletedItem(itId))
           }
         }
       }
+      // Verify exact Season 19 Lv.5 lineup for 무법자 키아나 리롤
+      val qiyanaDeck = parsed.first { it.id == "s19-01" }
+      val lv5 = qiyanaDeck.levelLineups[5]!!
+      assertEquals(listOf("Qiyana", "Gragas", "Ekko", "Evelynn", "Kennen"), lv5.map { it.championId })
+      assertEquals(listOf("hoj", "eon", "hoj"), lv5[0].itemIds)
+      assertEquals(listOf("sunfire", "evenshroud"), lv5[1].itemIds)
+      assertEquals("서로 다른 K/DA 또는 무법자 챔피언 3명", TftRepository.findChampion("Evelynn")?.unlockCondition)
+      assertEquals(7, TftRepository.findChampion("Smeech")?.cost)
     } finally {
       TftRepository.clearRemoteOverrides()
     }

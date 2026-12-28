@@ -623,11 +623,12 @@ private fun DeckCardItem(
   onChampionClick: (ChampionInfo) -> Unit
 ) {
   val context = LocalContext.current
-  val availableLevels = remember(deck.id) { deck.levelLineups.keys.sorted() }
+  val deckVersion by com.tftoverlay.app.overlay.OverlayStateStore.deckDataVersion.collectAsState()
+  val availableLevels = remember(deck.id, deckVersion) { deck.levelLineups.keys.sorted() }
   val levelMap by com.tftoverlay.app.overlay.OverlayStateStore.selectedLevelByDeck.collectAsState()
   val selectedLevel = levelMap[deck.id] ?: (availableLevels.firstOrNull() ?: 5)
   val levelUnits = deck.levelLineups[selectedLevel] ?: deck.finalUnits
-  val unlockableChamps = remember(deck.id) { TftRepository.unlockableChampionsInDeck(deck) }
+  val unlockableChamps = remember(deck.id, deckVersion) { TftRepository.unlockableChampionsInDeck(deck) }
 
   Column(
     modifier = Modifier

@@ -26,14 +26,16 @@ val Cost2Color = Color(0xFF22C55E)
 val Cost3Color = Color(0xFF3B82F6)
 val Cost4Color = Color(0xFFC026D3)
 val Cost5Color = Color(0xFFF59E0B)
+val Cost7Color = Color(0xFF7DD3FC)
 
 val SuccessGreen = Color(0xFF10B981)
 val DangerRed = Color(0xFFEF4444)
 
-fun costColor(cost: Int): Color = when (cost) {
-  1 -> Cost1Color
-  2 -> Cost2Color
-  3 -> Cost3Color
-  4 -> Cost4Color
-  else -> Cost5Color
+fun costColor(cost: Int): Color = when {
+  cost <= 1 -> Cost1Color
+  cost == 2 -> Cost2Color
+  cost == 3 -> Cost3Color
+  cost == 4 -> Cost4Color
+  cost <= 6 -> Cost5Color
+  else -> Cost7Color
 }

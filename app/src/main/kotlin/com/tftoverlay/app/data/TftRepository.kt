@@ -1312,8 +1312,11 @@ object TftRepository {
     bundledLoaded = false
   }
 
+  @Volatile
+  private var bundledUpdatedAt: String = ""
+
   /**
-   * APK에 내장된 롤체지지 시즌 19 전체 41개 덱 + 89명 챔피언 번들을 최초 1회 로드.
+   * APK에 내장된 롤체지지 시즌 19 전체 41개 덱 + 챔피언 번들을 최초 1회 로드.
    */
   fun loadBundledAssetsIfNeeded(context: Context) {
     if (bundledLoaded && remoteDecksOverride.isNotEmpty()) return
@@ -1321,6 +1324,8 @@ object TftRepository {
       val raw = context.applicationContext.assets.open(BUNDLED_ASSETS_FILE)
         .bufferedReader()
         .use { it.readText() }
+      val bundle = json.decodeFromString(RemoteMetaBundle.serializer(), raw)
+      bundledUpdatedAt = bundle.updatedAt
       val parsed = applyRemoteMetaBundle(raw)
       if (parsed.isNotEmpty()) {
         bundledLoaded = true
@@ -1348,6 +1353,11 @@ object TftRepository {
       val file = File(context.filesDir, REMOTE_META_CACHE_FILE)
       if (!file.exists()) return
       val raw = file.readText()
+      val cachedBundle = json.decodeFromString(RemoteMetaBundle.serializer(), raw)
+      // 앱 업데이트로 더 최신 내장 번들이 들어왔다면 구버전 캐시로 덮어쓰지 않음
+      if (bundledUpdatedAt.isNotBlank() && cachedBundle.updatedAt < bundledUpdatedAt) {
+        return
+      }
       applyRemoteMetaBundle(raw)
     } catch (_: Exception) {
     }
@@ -1367,7 +1377,7 @@ object TftRepository {
           role = dto.role.ifBlank { fallback?.role ?: "핵심 기물" },
           recommendedItemIds = dto.recommendedItemIds.ifEmpty { fallback?.recommendedItemIds ?: emptyList() },
           itemSynergyTip = dto.itemSynergyTip.ifBlank { fallback?.itemSynergyTip ?: "상위 티어 통계 기반 추천 아이템입니다." },
-          unlockCondition = dto.unlockCondition ?: fallback?.unlockCondition
+          unlockCondition = dto.unlockCondition?.takeIf { it.isNotBlank() }
         )
       }
       remoteChampionsOverride = mappedChamps
