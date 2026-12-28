@@ -128,6 +128,16 @@ class TftRepositoryTest {
   }
 
   @Test
+  fun overlaySettings_defaultsKeepWindowOpenOnOutsideTouchAndSupportAll4Shapes() {
+    val defaults = OverlaySettings()
+    assertFalse("Default should keep window open on outside touch", defaults.collapseOnOutsideTouch)
+    assertEquals(BubbleShape.HEXAGON, defaults.bubbleShape)
+    assertEquals(52, defaults.bubbleSizeDp)
+    assertEquals(0xFFC9A86AL, defaults.bubbleBorderColorHex)
+    assertEquals(listOf("동그라미", "네모", "육각형", "세모"), BubbleShape.entries.map { it.label })
+  }
+
+  @Test
   fun bundledSeason19Assets_hasAll41DecksAndValidReferences() {
     val assetFile = java.io.File("src/main/assets/season19_meta.json")
     assertTrue("season19_meta.json should exist", assetFile.exists())

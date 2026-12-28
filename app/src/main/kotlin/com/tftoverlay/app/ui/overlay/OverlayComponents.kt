@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -93,6 +94,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import com.tftoverlay.app.data.AugmentGrade
 import com.tftoverlay.app.data.AugmentInfo
+import com.tftoverlay.app.data.BubbleShape
 import com.tftoverlay.app.data.ChampionInfo
 import com.tftoverlay.app.data.DeckTier
 import com.tftoverlay.app.data.DeckUnit
@@ -208,13 +210,153 @@ private fun HexagonFrameBox(
   }
 }
 
+val EquilateralTriangleShape = GenericShape { size, _ ->
+  val w = size.width
+  val h = size.height
+  moveTo(w / 2f, h * 0.06f)
+  lineTo(w * 0.96f, h * 0.92f)
+  lineTo(w * 0.04f, h * 0.92f)
+  close()
+}
+
 /**
- * 게임 화면 위에 떠 있는 육각형 플로팅 아이콘 (사용자 갤러리 사진 또는 기본 아이콘).
+ * 형태(동그라미/네모/육각형/세모), 테두리 색상(커스텀/없음), 크기(36~84dp)를 모두 반영하는
+ * 공용 플로팅 위젯 아이콘 렌더러 (오버레이 버블 + 설정 실시간 미리보기 공용).
+ */
+@Composable
+fun FloatingWidgetAvatar(
+  shape: BubbleShape,
+  borderColorHex: Long,
+  sizeDp: Int,
+  customIconPath: String? = null,
+  customIconVersion: Long = 0L,
+  modifier: Modifier = Modifier
+) {
+  val context = LocalContext.current
+  val clampedSize = sizeDp.coerceIn(36, 84)
+  val boxWidth = clampedSize.dp
+  val boxHeight = if (shape == BubbleShape.HEXAGON) (clampedSize * 1.08f).dp else clampedSize.dp
+  val clipShape = when (shape) {
+    BubbleShape.CIRCLE -> CircleShape
+    BubbleShape.SQUARE -> RoundedCornerShape((clampedSize * 0.22f).dp)
+    BubbleShape.HEXAGON -> PointyHexagonShape
+    BubbleShape.TRIANGLE -> EquilateralTriangleShape
+  }
+  val hasBorder = borderColorHex != 0L
+  val borderColor = if (hasBorder) Color(borderColorHex) else Color.Transparent
+
+  Box(
+    modifier = modifier.size(width = boxWidth, height = boxHeight),
+    contentAlignment = Alignment.Center
+  ) {
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(if (hasBorder) 2.dp else 0.dp)
+        .clip(clipShape)
+        .background(Color(0xFF1A1E2B)),
+      contentAlignment = Alignment.Center
+    ) {
+      if (!customIconPath.isNullOrBlank() && File(customIconPath).exists()) {
+        val req = remember(customIconPath, customIconVersion) {
+          ImageRequest.Builder(context)
+            .data(File(customIconPath))
+            .memoryCacheKey("$customIconPath#$customIconVersion")
+            .diskCacheKey("$customIconPath#$customIconVersion")
+            .build()
+        }
+        AsyncImage(
+          model = req,
+          contentDescription = "커스텀 오버레이 아이콘",
+          contentScale = ContentScale.Crop,
+          modifier = Modifier.fillMaxSize()
+        )
+      } else {
+        val scale = clampedSize / 52f
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier.padding(top = if (shape == BubbleShape.TRIANGLE) (clampedSize * 0.20f).dp else 0.dp)
+        ) {
+          Text(
+            text = "TFT",
+            color = HextechGoldBright,
+            fontSize = (11f * scale).coerceIn(8f, 16f).sp,
+            fontWeight = FontWeight.ExtraBold,
+            lineHeight = (12f * scale).coerceIn(9f, 17f).sp
+          )
+          Text(
+            text = "S19",
+            color = HextechCyan,
+            fontSize = (9f * scale).coerceIn(7f, 13f).sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = (10f * scale).coerceIn(8f, 14f).sp
+          )
+        }
+      }
+    }
+
+    // 선택된 형태에 꼭 맞는 깔끔한 단일 외곽선 (사진을 가리지 않음)
+    if (hasBorder) {
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        val strokePx = (2.4f * density).coerceIn(3.5f, 8f)
+        when (shape) {
+          BubbleShape.CIRCLE -> {
+            drawCircle(
+              color = borderColor,
+              radius = (min(size.width, size.height) - strokePx) / 2f,
+              style = Stroke(width = strokePx)
+            )
+          }
+          BubbleShape.SQUARE -> {
+            val cr = size.width * 0.22f
+            drawRoundRect(
+              color = borderColor,
+              topLeft = androidx.compose.ui.geometry.Offset(strokePx / 2f, strokePx / 2f),
+              size = androidx.compose.ui.geometry.Size(size.width - strokePx, size.height - strokePx),
+              cornerRadius = androidx.compose.ui.geometry.CornerRadius(cr, cr),
+              style = Stroke(width = strokePx)
+            )
+          }
+          BubbleShape.HEXAGON -> {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val r = min(size.width / sqrt(3f), size.height / 2f) - strokePx / 2f
+            val p = Path().apply {
+              for (i in 0 until 6) {
+                val a = Math.toRadians((60 * i - 30).toDouble())
+                val px = cx + r * cos(a).toFloat()
+                val py = cy + r * sin(a).toFloat()
+                if (i == 0) moveTo(px, py) else lineTo(px, py)
+              }
+              close()
+            }
+            drawPath(p, color = borderColor, style = Stroke(width = strokePx))
+          }
+          BubbleShape.TRIANGLE -> {
+            val w = size.width
+            val h = size.height
+            val inset = strokePx / 2f
+            val p = Path().apply {
+              moveTo(w / 2f, h * 0.06f + inset)
+              lineTo(w * 0.96f - inset, h * 0.92f - inset)
+              lineTo(w * 0.04f + inset, h * 0.92f - inset)
+              close()
+            }
+            drawPath(p, color = borderColor, style = Stroke(width = strokePx))
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * 게임 화면 위에 떠 있는 플로팅 위젯 (동그라미/네모/육각형/세모 + 커스텀 테두리색 + 커스텀 크기 + 터치 네모 리플 제거).
  */
 @Composable
 fun FloatingBubbleContent(
   pinnedDeckId: String?,
-  showPinnedMiniBar: Boolean,
+  settings: OverlaySettings,
   customIconPath: String? = null,
   customIconVersion: Long = 0L,
   onTap: () -> Unit,
@@ -222,7 +364,6 @@ fun FloatingBubbleContent(
   onDragEnd: () -> Unit = {},
   onDragBy: (Float, Float) -> Unit
 ) {
-  val context = LocalContext.current
   val pinnedDeck = remember(pinnedDeckId) { TftRepository.decks.find { it.id == pinnedDeckId } }
 
   Row(
@@ -244,56 +385,15 @@ fun FloatingBubbleContent(
       ) { onTap() }
       .padding(2.dp)
   ) {
-    if (!customIconPath.isNullOrBlank() && File(customIconPath).exists()) {
-      val req = remember(customIconPath, customIconVersion) {
-        ImageRequest.Builder(context)
-          .data(File(customIconPath))
-          .memoryCacheKey("$customIconPath#$customIconVersion")
-          .diskCacheKey("$customIconPath#$customIconVersion")
-          .build()
-      }
-      Box(
-        modifier = Modifier
-          .size(width = 50.dp, height = 54.dp)
-          .clip(PointyHexagonShape)
-          .background(Color.Transparent),
-        contentAlignment = Alignment.Center
-      ) {
-        AsyncImage(
-          model = req,
-          contentDescription = "커스텀 오버레이 아이콘",
-          contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxSize()
-        )
-      }
-    } else {
-      Box(
-        modifier = Modifier
-          .size(width = 50.dp, height = 54.dp)
-          .clip(PointyHexagonShape)
-          .background(Color(0xFF1A1E2B)),
-        contentAlignment = Alignment.Center
-      ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Text(
-            text = "TFT",
-            color = HextechGoldBright,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.ExtraBold,
-            lineHeight = 12.sp
-          )
-          Text(
-            text = "S19",
-            color = HextechCyan,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = 10.sp
-          )
-        }
-      }
-    }
+    FloatingWidgetAvatar(
+      shape = settings.bubbleShape,
+      borderColorHex = settings.bubbleBorderColorHex,
+      sizeDp = settings.bubbleSizeDp,
+      customIconPath = customIconPath,
+      customIconVersion = customIconVersion
+    )
 
-    if (showPinnedMiniBar && pinnedDeck != null) {
+    if (settings.showPinnedMiniBar && pinnedDeck != null) {
       Spacer(modifier = Modifier.width(6.dp))
       Column(
         modifier = Modifier
@@ -696,11 +796,16 @@ fun OverlayPanelContent(
 
     // 좌상단 겹치는 육각형 X 버튼 (탭하면 아이콘으로 축소, 터치 시 네모 리플 제거)
     if (!embeddedMode) {
+      val closeBorderCol = if (settings.bubbleBorderColorHex != 0L) {
+        Color(settings.bubbleBorderColorHex)
+      } else {
+        LolchessHexGold
+      }
       HexagonFrameBox(
         widthDp = 44,
         heightDp = 48,
         backgroundColor = Color(0xFF171A22),
-        borderColor = LolchessHexGold,
+        borderColor = closeBorderCol,
         modifier = Modifier
           .align(Alignment.TopStart)
           .clickable(

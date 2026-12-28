@@ -34,6 +34,13 @@ enum class PanelSize(val label: String, val widthDp: Int, val heightDp: Int) {
   WIDE("와이드 (S26U)", 430, 560)
 }
 
+enum class BubbleShape(val label: String) {
+  CIRCLE("동그라미"),
+  SQUARE("네모"),
+  HEXAGON("육각형"),
+  TRIANGLE("세모")
+}
+
 /**
  * 챔피언 도감 정보: 초상화, 추천 아이템, 해금 조건 포함.
  */
@@ -115,6 +122,10 @@ data class OverlaySettings(
   val opacity: Float = 0.92f,
   val panelSize: PanelSize = PanelSize.MEDIUM,
   val showPinnedMiniBar: Boolean = false,
+  val bubbleShape: BubbleShape = BubbleShape.HEXAGON,
+  val bubbleBorderColorHex: Long = 0xFFC9A86AL, // 0L = 테두리 없음
+  val bubbleSizeDp: Int = 52,                   // 36..84dp
+  val collapseOnOutsideTouch: Boolean = false,  // 기본값 OFF (바깥 눌러도 창 유지)
   val shopRoiTopRatio: Float = 0.78f,
   val shopRoiBottomRatio: Float = 0.97f,
   val shopRoiLeftRatio: Float = 0.16f,

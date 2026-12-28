@@ -218,9 +218,12 @@ class OverlayService : Service() {
       setViewTreeViewModelStoreOwner(owner)
       setViewTreeSavedStateRegistryOwner(owner)
 
-      // 패널이 열려 있을 때 오버레이 바깥(게임 화면/다른 창)을 누르면 자동으로 작은 아이콘으로 접기!
+      // 설정에서 '바깥 터치 시 자동 접기'를 켠 경우에만 오버레이 바깥 터치 시 아이콘으로 축소 (기본값 OFF = 창 유지)
       setOnTouchListener { _, event ->
-        if (event.action == MotionEvent.ACTION_OUTSIDE && OverlayStateStore.isExpanded.value) {
+        if (event.action == MotionEvent.ACTION_OUTSIDE &&
+          OverlayStateStore.isExpanded.value &&
+          OverlayStateStore.settings.value.collapseOnOutsideTouch
+        ) {
           OverlayStateStore.setExpanded(false)
         }
         false
@@ -239,7 +242,7 @@ class OverlayService : Service() {
           if (!expanded) {
             FloatingBubbleContent(
               pinnedDeckId = pinnedDeckId,
-              showPinnedMiniBar = settings.showPinnedMiniBar,
+              settings = settings,
               customIconPath = customIconPath,
               customIconVersion = customIconVersion,
               onTap = { OverlayStateStore.setExpanded(true) },
@@ -256,7 +259,7 @@ class OverlayService : Service() {
               onCollapse = { OverlayStateStore.setExpanded(false) },
               onCloseOverlay = { stopSelf() },
               onTogglePin = { OverlayStateStore.togglePinnedDeck(it) },
-              onOpacityChange = { OverlayStateStore.updateOpacity(it) },
+              onOpacityChange = { OverlayStateStore.updateOpacity(it, this@OverlayService) },
               onShopRoiChange = { top, bottom -> OverlayStateStore.updateShopRoi(top, bottom) },
               onTriggerScan = {
                 captureManager?.captureAndAnalyzeShop(OverlayStateStore.settings.value)
@@ -384,7 +387,7 @@ class OverlayService : Service() {
       panelX = params.x
       panelY = params.y
     } else {
-      val bubblePx = (52 * density).toInt()
+      val bubblePx = (OverlayStateStore.settings.value.bubbleSizeDp * density).toInt()
       params.x = params.x.coerceIn(0, (screenW - bubblePx).coerceAtLeast(0))
       params.y = params.y.coerceIn(0, (screenH - bubblePx).coerceAtLeast(0))
       bubbleX = params.x

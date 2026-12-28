@@ -28,6 +28,13 @@ object LocalPrefsStore {
   private const val KEY_REMOTE_DECK_COUNT = "remote_deck_count"
   private const val KEY_CUSTOM_ICON_PATH = "custom_icon_path"
   private const val KEY_CUSTOM_ICON_VERSION = "custom_icon_version"
+  private const val KEY_OVERLAY_OPACITY = "overlay_opacity"
+  private const val KEY_PANEL_SIZE = "overlay_panel_size"
+  private const val KEY_SHOW_PINNED_MINIBAR = "overlay_show_pinned_minibar"
+  private const val KEY_BUBBLE_SHAPE = "overlay_bubble_shape"
+  private const val KEY_BUBBLE_BORDER_COLOR = "overlay_bubble_border_color"
+  private const val KEY_BUBBLE_SIZE_DP = "overlay_bubble_size_dp"
+  private const val KEY_COLLAPSE_ON_OUTSIDE_TOUCH = "overlay_collapse_on_outside_touch"
 
   private const val DEFAULT_REMOTE_META_URL =
     "https://raw.githubusercontent.com/juhuisu45-bit/tft-overlay-android/main/meta/meta_decks.json"
@@ -77,5 +84,34 @@ object LocalPrefsStore {
       .putLong(KEY_CUSTOM_ICON_VERSION, version)
       .apply()
     return version
+  }
+
+  fun loadOverlaySettings(context: Context): OverlaySettings {
+    val p = prefs(context)
+    val panelSizeName = p.getString(KEY_PANEL_SIZE, PanelSize.MEDIUM.name) ?: PanelSize.MEDIUM.name
+    val panelSize = runCatching { PanelSize.valueOf(panelSizeName) }.getOrDefault(PanelSize.MEDIUM)
+    val shapeName = p.getString(KEY_BUBBLE_SHAPE, BubbleShape.HEXAGON.name) ?: BubbleShape.HEXAGON.name
+    val bubbleShape = runCatching { BubbleShape.valueOf(shapeName) }.getOrDefault(BubbleShape.HEXAGON)
+    return OverlaySettings(
+      opacity = p.getFloat(KEY_OVERLAY_OPACITY, 0.92f).coerceIn(0.45f, 1.0f),
+      panelSize = panelSize,
+      showPinnedMiniBar = p.getBoolean(KEY_SHOW_PINNED_MINIBAR, false),
+      bubbleShape = bubbleShape,
+      bubbleBorderColorHex = p.getLong(KEY_BUBBLE_BORDER_COLOR, 0xFFC9A86AL),
+      bubbleSizeDp = p.getInt(KEY_BUBBLE_SIZE_DP, 52).coerceIn(36, 84),
+      collapseOnOutsideTouch = p.getBoolean(KEY_COLLAPSE_ON_OUTSIDE_TOUCH, false)
+    )
+  }
+
+  fun saveOverlaySettings(context: Context, settings: OverlaySettings) {
+    prefs(context).edit()
+      .putFloat(KEY_OVERLAY_OPACITY, settings.opacity)
+      .putString(KEY_PANEL_SIZE, settings.panelSize.name)
+      .putBoolean(KEY_SHOW_PINNED_MINIBAR, settings.showPinnedMiniBar)
+      .putString(KEY_BUBBLE_SHAPE, settings.bubbleShape.name)
+      .putLong(KEY_BUBBLE_BORDER_COLOR, settings.bubbleBorderColorHex)
+      .putInt(KEY_BUBBLE_SIZE_DP, settings.bubbleSizeDp)
+      .putBoolean(KEY_COLLAPSE_ON_OUTSIDE_TOUCH, settings.collapseOnOutsideTouch)
+      .apply()
   }
 }

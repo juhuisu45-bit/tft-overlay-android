@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -65,11 +68,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tftoverlay.app.data.BubbleShape
 import com.tftoverlay.app.data.LocalPrefsStore
 import com.tftoverlay.app.data.PanelSize
 import com.tftoverlay.app.data.TftRepository
 import com.tftoverlay.app.overlay.OverlayStateStore
 import com.tftoverlay.app.sync.MetaSyncScheduler
+import com.tftoverlay.app.ui.overlay.FloatingWidgetAvatar
 import com.tftoverlay.app.ui.overlay.OverlayPanelContent
 import com.tftoverlay.app.util.AppUpdateInfo
 import com.tftoverlay.app.util.AppUpdateManager
@@ -88,6 +93,7 @@ import com.tftoverlay.app.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 import java.io.File
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
   hasOverlayPermission: Boolean,
@@ -593,6 +599,243 @@ fun DashboardScreen(
           }
         }
 
+        // 플로팅 위젯 커스터마이징 & 동작 설정 카드
+        item {
+          val presetBorderColors = remember {
+            listOf(
+              0L to "없음",
+              0xFFC9A86AL to "골드",
+              0xFFFFFFFFL to "화이트",
+              0xFF0AC8B9L to "시안",
+              0xFFEC4899L to "핑크",
+              0xFFA855F7L to "퍼플",
+              0xFF3B82F6L to "블루",
+              0xFF10B981L to "민트",
+              0xFFF97316L to "오렌지",
+              0xFFEF4444L to "레드",
+              0xFF1E293BL to "다크"
+            )
+          }
+          var customHexInput by remember(settings.bubbleBorderColorHex) {
+            mutableStateOf(
+              if (settings.bubbleBorderColorHex == 0L) "" else String.format("#%06X", settings.bubbleBorderColorHex and 0xFFFFFFL)
+            )
+          }
+
+          SectionCard(title = "플로팅 위젯 & 동작 설정") {
+            // 실시간 미리보기
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(HextechBg)
+                .border(1.dp, HextechBorder, RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Box(
+                modifier = Modifier.size(86.dp),
+                contentAlignment = Alignment.Center
+              ) {
+                FloatingWidgetAvatar(
+                  shape = settings.bubbleShape,
+                  borderColorHex = settings.bubbleBorderColorHex,
+                  sizeDp = settings.bubbleSizeDp,
+                  customIconPath = customIconPath,
+                  customIconVersion = customIconVersion
+                )
+              }
+              Spacer(modifier = Modifier.width(12.dp))
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = "위젯 실시간 미리보기",
+                  color = HextechGoldBright,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                  text = "형태: ${settings.bubbleShape.label} · 크기: ${settings.bubbleSizeDp}dp",
+                  color = TextPrimary,
+                  fontSize = 11.sp
+                )
+                Text(
+                  text = if (settings.bubbleBorderColorHex == 0L) "테두리: 없음" else "테두리: ${String.format("#%06X", settings.bubbleBorderColorHex and 0xFFFFFFL)}",
+                  color = TextSecondary,
+                  fontSize = 10.sp
+                )
+              }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 1. 위젯 형태 선택 (동그라미 / 네모 / 육각형 / 세모)
+            Text("위젯 형태", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              BubbleShape.entries.forEach { shape ->
+                val selected = settings.bubbleShape == shape
+                Box(
+                  modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (selected) HextechGold else HextechSurfaceElevated)
+                    .clickable { OverlayStateStore.updateBubbleShape(shape, context) }
+                    .padding(vertical = 8.dp),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Text(
+                    text = shape.label,
+                    color = if (selected) HextechBg else TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                  )
+                }
+              }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 2. 위젯 크기 슬라이더 (36dp ~ 84dp)
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text("위젯 크기", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+              Text("${settings.bubbleSizeDp}dp", color = HextechGoldBright, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            Slider(
+              value = settings.bubbleSizeDp.toFloat(),
+              onValueChange = { OverlayStateStore.updateBubbleSize(it.toInt(), context) },
+              valueRange = 36f..84f,
+              steps = 23,
+              colors = SliderDefaults.colors(thumbColor = HextechGold, activeTrackColor = HextechGold)
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 3. 테두리 색상 선택 + HEX 직접 입력
+            Text("위젯 테두리 색상", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              presetBorderColors.forEach { (hex, label) ->
+                val selected = settings.bubbleBorderColorHex == hex
+                Column(
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  modifier = Modifier.clickable {
+                    OverlayStateStore.updateBubbleBorderColor(hex, context)
+                  }
+                ) {
+                  Box(
+                    modifier = Modifier
+                      .size(28.dp)
+                      .clip(CircleShape)
+                      .background(if (hex == 0L) HextechBg else Color(hex))
+                      .border(
+                        width = if (selected) 2.5.dp else 1.dp,
+                        color = if (selected) HextechCyan else HextechBorder,
+                        shape = CircleShape
+                      ),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    if (hex == 0L) {
+                      Text("✕", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                  }
+                  Spacer(modifier = Modifier.height(2.dp))
+                  Text(
+                    text = label,
+                    color = if (selected) HextechGoldBright else TextMuted,
+                    fontSize = 9.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                  )
+                }
+              }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              Box(
+                modifier = Modifier
+                  .weight(1f)
+                  .clip(RoundedCornerShape(7.dp))
+                  .background(HextechBg)
+                  .border(1.dp, HextechBorder, RoundedCornerShape(7.dp))
+                  .padding(horizontal = 10.dp, vertical = 7.dp)
+              ) {
+                if (customHexInput.isEmpty()) {
+                  Text("직접 색상 입력 (예: #FFD700)", color = TextMuted, fontSize = 11.sp)
+                }
+                BasicTextField(
+                  value = customHexInput,
+                  onValueChange = { customHexInput = it.take(7) },
+                  singleLine = true,
+                  cursorBrush = SolidColor(HextechGold),
+                  textStyle = TextStyle(color = TextPrimary, fontSize = 11.sp),
+                  modifier = Modifier.fillMaxWidth()
+                )
+              }
+              Button(
+                onClick = {
+                  val cleaned = customHexInput.trim().removePrefix("#")
+                  val parsed = cleaned.toLongOrNull(16)
+                  if (cleaned.length == 6 && parsed != null) {
+                    OverlayStateStore.updateBubbleBorderColor(0xFF000000L or parsed, context)
+                    Toast.makeText(context, "테두리 색상 #$cleaned 적용됨", Toast.LENGTH_SHORT).show()
+                  } else {
+                    Toast.makeText(context, "6자리 HEX 색상을 입력하세요 (예: #FF69B4)", Toast.LENGTH_SHORT).show()
+                  }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = HextechSurfaceElevated, contentColor = HextechGoldBright),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(7.dp)
+              ) {
+                Text("색상 적용", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+              }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 4. 바깥 화면 터치 시 자동 접기 (기본값 OFF = 창 안 닫힘)
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text("다른 화면 터치 시 오버레이 자동 접기", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                  text = if (settings.collapseOnOutsideTouch) {
+                    "켜짐: 게임 화면 등 바깥을 누르면 아이콘으로 접힙니다."
+                  } else {
+                    "꺼짐(기본): 바깥 화면을 눌러도 창이 닫히지 않고 유지됩니다."
+                  },
+                  color = if (settings.collapseOnOutsideTouch) HextechCyan else TextSecondary,
+                  fontSize = 10.sp,
+                  lineHeight = 14.sp
+                )
+              }
+              Switch(
+                checked = settings.collapseOnOutsideTouch,
+                onCheckedChange = { OverlayStateStore.updateCollapseOnOutsideTouch(it, context) },
+                colors = SwitchDefaults.colors(checkedThumbColor = HextechBg, checkedTrackColor = HextechGold)
+              )
+            }
+          }
+        }
+
         // 권한 체크리스트
         item {
           SectionCard(title = "필수 · 선택 권한 설정") {
@@ -633,7 +876,7 @@ fun DashboardScreen(
             )
             Slider(
               value = settings.opacity,
-              onValueChange = { OverlayStateStore.updateOpacity(it) },
+              onValueChange = { OverlayStateStore.updateOpacity(it, context) },
               valueRange = 0.50f..1.0f,
               colors = SliderDefaults.colors(thumbColor = HextechGold, activeTrackColor = HextechGold)
             )
@@ -652,7 +895,7 @@ fun DashboardScreen(
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (selected) HextechGold else HextechSurfaceElevated)
-                    .clickable { OverlayStateStore.updatePanelSize(size) }
+                    .clickable { OverlayStateStore.updatePanelSize(size, context) }
                     .padding(vertical = 8.dp),
                   contentAlignment = Alignment.Center
                 ) {
@@ -678,7 +921,7 @@ fun DashboardScreen(
               }
               Switch(
                 checked = settings.showPinnedMiniBar,
-                onCheckedChange = { OverlayStateStore.updateShowPinnedMiniBar(it) },
+                onCheckedChange = { OverlayStateStore.updateShowPinnedMiniBar(it, context) },
                 colors = SwitchDefaults.colors(checkedThumbColor = HextechBg, checkedTrackColor = HextechGold)
               )
             }

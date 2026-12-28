@@ -2,6 +2,7 @@ package com.tftoverlay.app.overlay
 
 import android.content.Context
 import com.tftoverlay.app.data.AutoSyncConfig
+import com.tftoverlay.app.data.BubbleShape
 import com.tftoverlay.app.data.CDragonSyncInfo
 import com.tftoverlay.app.data.LocalPrefsStore
 import com.tftoverlay.app.data.OverlaySettings
@@ -75,6 +76,7 @@ object OverlayStateStore {
     TftRepository.loadBundledAssetsIfNeeded(context)
     TftRepository.loadCachedRemoteMeta(context)
     _autoSyncConfig.value = LocalPrefsStore.loadAutoSyncConfig(context)
+    _settings.value = LocalPrefsStore.loadOverlaySettings(context)
     val savedIcon = LocalPrefsStore.loadCustomIconPath(context)
     _customIconPath.value = savedIcon?.takeIf { File(it).exists() }
     _customIconVersion.value = LocalPrefsStore.loadCustomIconVersion(context)
@@ -129,16 +131,39 @@ object OverlayStateStore {
     _pinnedDeckId.update { current -> if (current == deckId) null else deckId }
   }
 
-  fun updateOpacity(opacity: Float) {
+  fun updateOpacity(opacity: Float, context: Context? = null) {
     _settings.update { it.copy(opacity = opacity.coerceIn(0.45f, 1.0f)) }
+    context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
   }
 
-  fun updatePanelSize(size: PanelSize) {
+  fun updatePanelSize(size: PanelSize, context: Context? = null) {
     _settings.update { it.copy(panelSize = size) }
+    context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
   }
 
-  fun updateShowPinnedMiniBar(show: Boolean) {
+  fun updateShowPinnedMiniBar(show: Boolean, context: Context? = null) {
     _settings.update { it.copy(showPinnedMiniBar = show) }
+    context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
+  }
+
+  fun updateBubbleShape(shape: BubbleShape, context: Context? = null) {
+    _settings.update { it.copy(bubbleShape = shape) }
+    context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
+  }
+
+  fun updateBubbleBorderColor(colorHex: Long, context: Context? = null) {
+    _settings.update { it.copy(bubbleBorderColorHex = colorHex) }
+    context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
+  }
+
+  fun updateBubbleSize(sizeDp: Int, context: Context? = null) {
+    _settings.update { it.copy(bubbleSizeDp = sizeDp.coerceIn(36, 84)) }
+    context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
+  }
+
+  fun updateCollapseOnOutsideTouch(enabled: Boolean, context: Context? = null) {
+    _settings.update { it.copy(collapseOnOutsideTouch = enabled) }
+    context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
   }
 
   fun updateShopRoi(top: Float, bottom: Float) {
