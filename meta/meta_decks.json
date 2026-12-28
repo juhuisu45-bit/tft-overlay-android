@@ -1,5 +1,5 @@
 {
-    "updatedAt":  "2026-12-29T00:50:00+09:00",
+    "updatedAt":  "2026-12-29T01:12:00+09:00",
     "patch":  "v19.2b",
     "source":  "LoLCHESS.GG TFT Season 19 (v19.2b) Auto-Updated Meta",
     "champions":  [
@@ -2960,7 +2960,7 @@
                                                      {
                                                          "championId":  "Rell",
                                                          "row":  0,
-                                                         "col":  2,
+                                                         "col":  1,
                                                          "isCarry":  false,
                                                          "targetStars":  2,
                                                          "itemIds":  [
@@ -3068,7 +3068,7 @@
                                                       {
                                                           "championId":  "Rell",
                                                           "row":  0,
-                                                          "col":  2,
+                                                          "col":  1,
                                                           "isCarry":  false,
                                                           "targetStars":  2,
                                                           "itemIds":  [
@@ -5695,7 +5695,7 @@
                                                       {
                                                           "championId":  "MonkeyKing",
                                                           "row":  0,
-                                                          "col":  4,
+                                                          "col":  5,
                                                           "isCarry":  true,
                                                           "targetStars":  2,
                                                           "itemIds":  [
@@ -6304,7 +6304,7 @@
                                                       {
                                                           "championId":  "Illaoi",
                                                           "row":  0,
-                                                          "col":  3,
+                                                          "col":  5,
                                                           "isCarry":  false,
                                                           "targetStars":  2,
                                                           "itemIds":  [
@@ -6314,7 +6314,7 @@
                                                       {
                                                           "championId":  "Leona",
                                                           "row":  0,
-                                                          "col":  5,
+                                                          "col":  6,
                                                           "isCarry":  true,
                                                           "targetStars":  2,
                                                           "itemIds":  [
@@ -6945,7 +6945,7 @@
                                                       {
                                                           "championId":  "Lucian",
                                                           "row":  3,
-                                                          "col":  0,
+                                                          "col":  1,
                                                           "isCarry":  false,
                                                           "targetStars":  2,
                                                           "itemIds":  [
@@ -8282,7 +8282,7 @@
                                                       },
                                                       {
                                                           "championId":  "Nidalee",
-                                                          "row":  2,
+                                                          "row":  0,
                                                           "col":  2,
                                                           "isCarry":  false,
                                                           "targetStars":  2,
@@ -8838,30 +8838,6 @@
                                                                      ]
                                                      },
                                                      {
-                                                         "championId":  "Rakan",
-                                                         "row":  2,
-                                                         "col":  4,
-                                                         "isCarry":  true,
-                                                         "targetStars":  2,
-                                                         "itemIds":  [
-                                                                         "morello",
-                                                                         "shiv",
-                                                                         "shojin"
-                                                                     ]
-                                                     },
-                                                     {
-                                                         "championId":  "Rakan",
-                                                         "row":  2,
-                                                         "col":  4,
-                                                         "isCarry":  true,
-                                                         "targetStars":  2,
-                                                         "itemIds":  [
-                                                                         "morello",
-                                                                         "shiv",
-                                                                         "shojin"
-                                                                     ]
-                                                     },
-                                                     {
                                                          "championId":  "Smeech",
                                                          "row":  2,
                                                          "col":  6,
@@ -8955,30 +8931,6 @@
                                                                           "gargoyle",
                                                                           "redemption",
                                                                           "crownguard"
-                                                                      ]
-                                                      },
-                                                      {
-                                                          "championId":  "Rakan",
-                                                          "row":  2,
-                                                          "col":  4,
-                                                          "isCarry":  true,
-                                                          "targetStars":  2,
-                                                          "itemIds":  [
-                                                                          "morello",
-                                                                          "shiv",
-                                                                          "shojin"
-                                                                      ]
-                                                      },
-                                                      {
-                                                          "championId":  "Rakan",
-                                                          "row":  2,
-                                                          "col":  4,
-                                                          "isCarry":  true,
-                                                          "targetStars":  2,
-                                                          "itemIds":  [
-                                                                          "morello",
-                                                                          "shiv",
-                                                                          "shojin"
                                                                       ]
                                                       },
                                                       {
@@ -9393,7 +9345,7 @@
                                                      {
                                                          "championId":  "Galio",
                                                          "row":  0,
-                                                         "col":  1,
+                                                         "col":  2,
                                                          "isCarry":  false,
                                                          "targetStars":  2,
                                                          "itemIds":  [
@@ -20399,8 +20351,8 @@
                                                       },
                                                       {
                                                           "championId":  "Annie",
-                                                          "row":  2,
-                                                          "col":  3,
+                                                          "row":  0,
+                                                          "col":  4,
                                                           "isCarry":  false,
                                                           "targetStars":  2,
                                                           "itemIds":  [
@@ -23402,8 +23354,8 @@
                                                      },
                                                      {
                                                          "championId":  "DrMundo",
-                                                         "row":  2,
-                                                         "col":  4,
+                                                         "row":  0,
+                                                         "col":  3,
                                                          "isCarry":  false,
                                                          "targetStars":  2,
                                                          "itemIds":  [
@@ -23500,8 +23452,8 @@
                                                       },
                                                       {
                                                           "championId":  "DrMundo",
-                                                          "row":  2,
-                                                          "col":  4,
+                                                          "row":  0,
+                                                          "col":  3,
                                                           "isCarry":  false,
                                                           "targetStars":  2,
                                                           "itemIds":  [

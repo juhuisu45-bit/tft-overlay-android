@@ -178,12 +178,41 @@ fun HexBoardCanvas(
     // 육각형 너비에 비례하는 아이템 크기 (3개 가로폭이 육각형 안쪽에 쏙 들어가 옆·아래 별을 침범하지 않음)
     val itemIconSize = with(density) { (boxW * 0.255f).toDp() }.coerceIn(8.5.dp, if (isLandscape) 9.5.dp else 10.5.dp)
 
-    val placedUnits = units
-      .mapNotNull { unit ->
-        val champ = TftRepository.findChampion(unit.championId) ?: return@mapNotNull null
-        unit to champ
-      }
-      .sortedWith(compareBy<Pair<DeckUnit, ChampionInfo>>({ it.first.row }, { it.first.col }))
+    // 혹시 원격 메타 JSON에 동일 좌표 중복 기물이 들어와도 겹쳐 가려지지 않도록 빈 인접 칸으로 안전 보정
+    val placedUnits = remember(units) {
+      val occupied = hashSetOf<Int>()
+      units
+        .mapNotNull { unit ->
+          val champ = TftRepository.findChampion(unit.championId) ?: return@mapNotNull null
+          unit to champ
+        }
+        .map { (unit, champ) ->
+          val r0 = unit.row.coerceIn(0, rows - 1)
+          val c0 = unit.col.coerceIn(0, cols - 1)
+          val key0 = r0 * cols + c0
+          if (occupied.add(key0)) {
+            unit.copy(row = r0, col = c0) to champ
+          } else {
+            var bestR = r0
+            var bestC = c0
+            var found = false
+            val rowOrder = (0 until rows).sortedBy { kotlin.math.abs(it - r0) }
+            val colOrder = (0 until cols).sortedBy { kotlin.math.abs(it - c0) }
+            outer@ for (tr in rowOrder) {
+              for (tc in colOrder) {
+                if (occupied.add(tr * cols + tc)) {
+                  bestR = tr
+                  bestC = tc
+                  found = true
+                  break@outer
+                }
+              }
+            }
+            if (found) unit.copy(row = bestR, col = bestC) to champ else unit.copy(row = r0, col = c0) to champ
+          }
+        }
+        .sortedWith(compareBy<Pair<DeckUnit, ChampionInfo>>({ it.first.row }, { it.first.col }))
+    }
 
     // Layer 1 (zIndex 1f): 모든 챔피언 육각형 초상화 + 이름 + 코스트 테두리
     placedUnits.forEach { (unit, champ) ->
