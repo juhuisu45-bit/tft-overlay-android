@@ -699,13 +699,13 @@ fun DashboardScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 2. 위젯 크기 슬라이더 (36dp ~ 84dp)
+            // 2. 위젯 아이콘 크기 슬라이더 (36dp ~ 84dp, 확장 창 크기와 별도)
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically
             ) {
-              Text("위젯 크기", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+              Text("위젯 아이콘 크기 (창 크기와 별도)", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
               Text("${settings.bubbleSizeDp}dp", color = HextechGoldBright, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Slider(

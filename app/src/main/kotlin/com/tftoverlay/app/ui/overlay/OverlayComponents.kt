@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -523,14 +524,35 @@ fun OverlayPanelContent(
     expandedDeckId?.let { id -> TftRepository.decks.find { it.id == id } }
   }
 
+  val config = LocalConfiguration.current
+  val screenH = config.screenHeightDp
+  val screenW = config.screenWidthDp
+  val isLandscape = screenW > screenH
+
   val panelAlpha = if (embeddedMode) 1f else settings.opacity
   val isCompactSlim = !embeddedMode && selectedTab == 0 && activeDeck != null && !isBuilderExpanded
+  val listHeightDp = if (isLandscape) {
+    (screenH * 0.72f).toInt().coerceIn(220, 310)
+  } else {
+    minOf(385, (screenH * 0.48f).toInt().coerceAtLeast(280))
+  }
+  val detailHeightDp = if (isLandscape) {
+    (screenH * 0.80f).toInt().coerceIn(260, 340)
+  } else {
+    minOf(settings.panelSize.heightDp, (screenH * 0.62f).toInt().coerceAtLeast(360))
+  }
+  val toolHeightDp = if (isLandscape) {
+    (screenH * 0.76f).toInt().coerceIn(240, 320)
+  } else {
+    minOf(440, (screenH * 0.54f).toInt().coerceAtLeast(320))
+  }
+
   val panelHeightModifier = when {
     embeddedMode -> Modifier.fillMaxWidth().height(560.dp)
     isCompactSlim -> Modifier.fillMaxWidth().wrapContentHeight()
-    selectedTab == 0 && activeDeck != null -> Modifier.fillMaxWidth().height(530.dp)
-    selectedTab == 0 -> Modifier.fillMaxWidth().height(395.dp)
-    else -> Modifier.fillMaxWidth().height(460.dp)
+    selectedTab == 0 && activeDeck != null -> Modifier.fillMaxWidth().height(detailHeightDp.dp)
+    selectedTab == 0 -> Modifier.fillMaxWidth().height(listHeightDp.dp)
+    else -> Modifier.fillMaxWidth().height(toolHeightDp.dp)
   }
   val innerFillModifier = if (isCompactSlim) Modifier.fillMaxWidth().wrapContentHeight() else Modifier.fillMaxSize()
 

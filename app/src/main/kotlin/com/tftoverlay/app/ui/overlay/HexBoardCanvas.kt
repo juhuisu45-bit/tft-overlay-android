@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,10 +87,13 @@ fun HexBoardCanvas(
   val cols = 7
   val unitMap = units.associateBy { it.row to it.col }
 
+  val config = LocalConfiguration.current
+  val isLandscape = config.screenWidthDp > config.screenHeightDp
+
   BoxWithConstraints(
     modifier = modifier
       .fillMaxWidth()
-      .height(214.dp)
+      .height(if (isLandscape) 174.dp else 210.dp)
       .background(Color(0xFF10131A), RoundedCornerShape(10.dp))
       .border(1.dp, HextechBorder.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
       .padding(horizontal = 6.dp, vertical = 10.dp)

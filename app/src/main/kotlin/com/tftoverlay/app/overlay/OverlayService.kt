@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
@@ -114,6 +115,23 @@ class OverlayService : Service() {
         updateDismissZoneVisibility(dragging)
       }
     }
+
+    serviceScope.launch {
+      var lastPanelSize = OverlayStateStore.settings.value.panelSize
+      OverlayStateStore.settings.collect { s ->
+        if (s.panelSize != lastPanelSize) {
+          lastPanelSize = s.panelSize
+          if (OverlayStateStore.isExpanded.value) {
+            updateWindowMode(true)
+          }
+        }
+      }
+    }
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    updateWindowMode(OverlayStateStore.isExpanded.value)
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -285,23 +303,35 @@ class OverlayService : Service() {
   private fun updateWindowMode(expanded: Boolean) {
     val view = overlayView ?: return
     val params = layoutParams ?: return
-    val (screenW, _) = getScreenDimensions()
+    val (screenW, screenH) = getScreenDimensions()
     val density = resources.displayMetrics.density
+    val isLandscape = screenW > screenH
     if (expanded) {
-      params.width = (screenW - (16 * density).toInt()).coerceAtLeast((320 * density).toInt())
+      // 확장 패널 크기는 플로팅 위젯 아이콘 크기(bubbleSizeDp)와 완전히 분리!
+      // 가로 게임 화면(롤체 모바일)에서도 화면 전체를 가리지 않도록 콤팩트한 고정 폭으로 제한
+      val desiredWidthDp = OverlayStateStore.settings.value.panelSize.widthDp
+      val cappedWidthDp = if (isLandscape) minOf(desiredWidthDp, 386) else minOf(desiredWidthDp, 410)
+      val maxAllowedW = (screenW - (16 * density).toInt()).coerceAtLeast((300 * density).toInt())
+      val finalW = minOf((cappedWidthDp * density).toInt(), maxAllowedW)
+      params.width = finalW
       params.height = WindowManager.LayoutParams.WRAP_CONTENT
       params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
         WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-      params.x = panelX.coerceIn(0, (16 * density).toInt())
-      params.y = panelY
+      params.x = panelX.coerceIn(0, (screenW - finalW).coerceAtLeast(0))
+      params.y = panelY.coerceIn(0, (screenH - (180 * density).toInt()).coerceAtLeast(0))
+      panelX = params.x
+      panelY = params.y
     } else {
+      val bubblePx = (OverlayStateStore.settings.value.bubbleSizeDp * density).toInt()
       params.width = WindowManager.LayoutParams.WRAP_CONTENT
       params.height = WindowManager.LayoutParams.WRAP_CONTENT
       params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-      params.x = bubbleX
-      params.y = bubbleY
+      params.x = bubbleX.coerceIn(0, (screenW - bubblePx).coerceAtLeast(0))
+      params.y = bubbleY.coerceIn(0, (screenH - bubblePx).coerceAtLeast(0))
+      bubbleX = params.x
+      bubbleY = params.y
     }
     try {
       windowManager.updateViewLayout(view, params)
@@ -384,6 +414,9 @@ class OverlayService : Service() {
     params.x += dx.toInt()
     params.y += dy.toInt()
     if (isPanel) {
+      val curW = if (params.width > 0) params.width else (360 * density).toInt()
+      params.x = params.x.coerceIn(0, (screenW - curW).coerceAtLeast(0))
+      params.y = params.y.coerceIn(0, (screenH - (120 * density).toInt()).coerceAtLeast(0))
       panelX = params.x
       panelY = params.y
     } else {
