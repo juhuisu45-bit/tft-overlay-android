@@ -124,25 +124,27 @@ fun HexBoardCanvas(
     val widthPx = with(density) { maxWidth.toPx() }
     val heightPx = with(density) { maxHeight.toPx() }
 
-    // 상단 별(★★★)과 하단 아이템 아이콘 여유 공간 확보
+    // 상단 별(★★★)과 하단 여유 공간 확보
     val topMarginPx = with(density) { 5.dp.toPx() }
-    val bottomMarginPx = with(density) { 6.dp.toPx() }
+    val bottomMarginPx = with(density) { 5.dp.toPx() }
     val usableH = (heightPx - topMarginPx - bottomMarginPx).coerceAtLeast(40f)
 
-    // 6방향 간격이 완벽하게 동일한 정육각형 기하학:
-    // 가로 중심 간격 = sqrt(3) * stepR, 세로 중심 간격 = 1.5 * stepR
+    // 육각형 크기를 한 단계 줄이고(0.83R) 행 간격(1.72R)에 여유를 두어
+    // 윗줄 챔피언의 하단 아이템이 아랫줄 챔피언의 별(★/★★/★★★)·자물쇠·초상화를 절대 가리지 않도록 설계
+    val hexRadiusRatio = 0.83f
+    val rowPitchRatio = 1.72f
     val stepRByW = widthPx / ((cols + 0.5f) * sqrt(3f))
-    val stepRByH = usableH / (1.5f * (rows - 1) + 2f)
+    val stepRByH = usableH / (rowPitchRatio * (rows - 1) + 2f * hexRadiusRatio)
     val stepR = minOf(stepRByW, stepRByH)
 
     val pitchX = sqrt(3f) * stepR
-    val pitchY = 1.5f * stepR
-    val drawR = stepR * 0.945f // 빈 칸과 챔피언 칸 모두 동일한 94.5% 반지름 -> 6방향 균일 밀착 간격
+    val pitchY = rowPitchRatio * stepR
+    val drawR = stepR * hexRadiusRatio
 
     val totalGridW = pitchX * (cols + 0.5f)
-    val totalGridH = pitchY * (rows - 1) + 2f * stepR
+    val totalGridH = pitchY * (rows - 1) + 2f * drawR
     val startX = (widthPx - totalGridW) / 2f + pitchX / 2f
-    val startY = topMarginPx + (usableH - totalGridH) / 2f + stepR
+    val startY = topMarginPx + (usableH - totalGridH) / 2f + drawR
 
     fun hexCenter(r: Int, c: Int): Offset {
       val rowOffset = if (r % 2 == 1) pitchX / 2f else 0f
@@ -173,7 +175,8 @@ fun HexBoardCanvas(
     val boxH = 2f * drawR
     val hexWidthDp = with(density) { boxW.toDp() }
     val hexHeightDp = with(density) { boxH.toDp() }
-    val itemIconSize = if (isLandscape) 10.dp else 11.dp
+    // 육각형 너비에 비례하는 아이템 크기 (3개 가로폭이 육각형 안쪽에 쏙 들어가 옆·아래 별을 침범하지 않음)
+    val itemIconSize = with(density) { (boxW * 0.255f).toDp() }.coerceIn(8.5.dp, if (isLandscape) 9.5.dp else 10.5.dp)
 
     val placedUnits = units
       .mapNotNull { unit ->
@@ -224,8 +227,8 @@ fun HexBoardCanvas(
             text = champ.name,
             style = TextStyle(
               color = Color.White,
-              fontSize = if (isLandscape) 7.5.sp else 8.sp,
-              lineHeight = 9.sp,
+              fontSize = if (isLandscape) 7.sp else 7.5.sp,
+              lineHeight = 8.5.sp,
               fontWeight = FontWeight.Bold,
               textAlign = TextAlign.Center,
               shadow = NameShadow
@@ -236,7 +239,7 @@ fun HexBoardCanvas(
               .align(Alignment.BottomCenter)
               .fillMaxWidth()
               .padding(
-                bottom = if (unit.itemIds.isNotEmpty()) (if (isLandscape) 9.5.dp else 11.dp) else 6.dp,
+                bottom = if (unit.itemIds.isNotEmpty()) (itemIconSize + 2.dp) else 5.5.dp,
                 start = 3.dp,
                 end = 3.dp
               )
@@ -282,8 +285,8 @@ fun HexBoardCanvas(
         Box(
           modifier = Modifier
             .align(Alignment.TopStart)
-            .offset(x = (-1).dp, y = 8.dp)
-            .size(13.dp)
+            .offset(x = 0.dp, y = 7.dp)
+            .size(12.dp)
             .clip(CircleShape)
             .background(Color(0xDD0E1118))
             .border(1.dp, Color.White.copy(alpha = 0.85f), CircleShape),
@@ -293,7 +296,7 @@ fun HexBoardCanvas(
             imageVector = Icons.Default.Lock,
             contentDescription = "해금 필요",
             tint = Color.White,
-            modifier = Modifier.size(8.dp)
+            modifier = Modifier.size(7.5.dp)
           )
         }
       }
@@ -325,15 +328,15 @@ fun HexBoardCanvas(
           text = starText,
           style = TextStyle(
             color = starColor,
-            fontSize = if (unit.targetStars >= 3) 9.sp else 8.sp,
-            lineHeight = 9.sp,
+            fontSize = if (unit.targetStars >= 3) 8.sp else 7.5.sp,
+            lineHeight = 8.5.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = (-0.5).sp,
             shadow = StarShadow
           ),
           modifier = Modifier
             .align(Alignment.TopCenter)
-            .offset(y = (-4).dp)
+            .offset(y = (-3).dp)
         )
       }
     }
@@ -359,7 +362,7 @@ fun HexBoardCanvas(
           modifier = Modifier
             .align(Alignment.BottomCenter)
             .wrapContentWidth(unbounded = true)
-            .offset(y = (-1).dp)
+            .offset(y = (-2).dp)
             .clickable(
               interactionSource = remember { MutableInteractionSource() },
               indication = null
