@@ -35,6 +35,8 @@ object LocalPrefsStore {
   private const val KEY_BUBBLE_BORDER_COLOR = "overlay_bubble_border_color"
   private const val KEY_BUBBLE_SIZE_DP = "overlay_bubble_size_dp"
   private const val KEY_COLLAPSE_ON_OUTSIDE_TOUCH = "overlay_collapse_on_outside_touch"
+  private const val KEY_EDGE_SNAP_ENABLED = "overlay_edge_snap_enabled"
+  private const val KEY_AUTO_DIM_BUBBLE = "overlay_auto_dim_bubble"
 
   private const val DEFAULT_REMOTE_META_URL =
     "https://raw.githubusercontent.com/juhuisu45-bit/tft-overlay-android/main/meta/meta_decks.json"
@@ -99,7 +101,9 @@ object LocalPrefsStore {
       bubbleShape = bubbleShape,
       bubbleBorderColorHex = p.getLong(KEY_BUBBLE_BORDER_COLOR, 0xFFC9A86AL),
       bubbleSizeDp = p.getInt(KEY_BUBBLE_SIZE_DP, 52).coerceIn(36, 84),
-      collapseOnOutsideTouch = p.getBoolean(KEY_COLLAPSE_ON_OUTSIDE_TOUCH, false)
+      collapseOnOutsideTouch = p.getBoolean(KEY_COLLAPSE_ON_OUTSIDE_TOUCH, false),
+      edgeSnapEnabled = p.getBoolean(KEY_EDGE_SNAP_ENABLED, true),
+      autoDimBubble = p.getBoolean(KEY_AUTO_DIM_BUBBLE, true)
     )
   }
 
@@ -112,6 +116,8 @@ object LocalPrefsStore {
       .putLong(KEY_BUBBLE_BORDER_COLOR, settings.bubbleBorderColorHex)
       .putInt(KEY_BUBBLE_SIZE_DP, settings.bubbleSizeDp)
       .putBoolean(KEY_COLLAPSE_ON_OUTSIDE_TOUCH, settings.collapseOnOutsideTouch)
+      .putBoolean(KEY_EDGE_SNAP_ENABLED, settings.edgeSnapEnabled)
+      .putBoolean(KEY_AUTO_DIM_BUBBLE, settings.autoDimBubble)
       .apply()
   }
 }

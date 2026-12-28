@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,6 +71,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -82,6 +85,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,7 +107,10 @@ import com.tftoverlay.app.data.OverlaySettings
 import com.tftoverlay.app.data.ScreenScanResult
 import com.tftoverlay.app.data.TftDeck
 import com.tftoverlay.app.data.TftRepository
+import com.tftoverlay.app.util.DeckAssistHelper
+import com.tftoverlay.app.util.DeckItemMatchResult
 import com.tftoverlay.app.util.KoreanSearch
+import kotlinx.coroutines.delay
 import com.tftoverlay.app.ui.theme.Cost1Color
 import com.tftoverlay.app.ui.theme.Cost2Color
 import com.tftoverlay.app.ui.theme.Cost3Color
@@ -366,15 +373,48 @@ fun FloatingBubbleContent(
   onDragBy: (Float, Float) -> Unit
 ) {
   val pinnedDeck = remember(pinnedDeckId) { TftRepository.decks.find { it.id == pinnedDeckId } }
+  var interactionTick by remember { mutableIntStateOf(0) }
+  var isDragging by remember { mutableStateOf(false) }
+  var isDimmed by remember { mutableStateOf(false) }
+
+  // 3초간 조작이 없으면 자동으로 은은하게 반투명해져 게임 시야 방해 최소화
+  LaunchedEffect(interactionTick, isDragging, settings.autoDimBubble) {
+    if (!settings.autoDimBubble || isDragging) {
+      isDimmed = false
+    } else {
+      isDimmed = false
+      delay(3000L)
+      isDimmed = true
+    }
+  }
+
+  val bubbleAlpha by animateFloatAsState(
+    targetValue = if (isDimmed) 0.46f else 1f,
+    animationSpec = tween(durationMillis = 320),
+    label = "bubbleAutoDim"
+  )
 
   Row(
     verticalAlignment = Alignment.CenterVertically,
     modifier = Modifier
+      .alpha(bubbleAlpha)
       .pointerInput(Unit) {
         detectDragGestures(
-          onDragStart = { onDragStart() },
-          onDragEnd = { onDragEnd() },
-          onDragCancel = { onDragEnd() }
+          onDragStart = {
+            isDragging = true
+            interactionTick++
+            onDragStart()
+          },
+          onDragEnd = {
+            isDragging = false
+            interactionTick++
+            onDragEnd()
+          },
+          onDragCancel = {
+            isDragging = false
+            interactionTick++
+            onDragEnd()
+          }
         ) { change, dragAmount ->
           change.consume()
           onDragBy(dragAmount.x, dragAmount.y)
@@ -383,7 +423,10 @@ fun FloatingBubbleContent(
       .clickable(
         interactionSource = remember { MutableInteractionSource() },
         indication = null
-      ) { onTap() }
+      ) {
+        interactionTick++
+        onTap()
+      }
       .padding(2.dp)
   ) {
     FloatingWidgetAvatar(
@@ -519,6 +562,9 @@ fun OverlayPanelContent(
 
   var inspectedChampion by remember { mutableStateOf<ChampionInfo?>(null) }
   var showSearchBar by remember { mutableStateOf(false) }
+  var showItemMatcher by remember { mutableStateOf(false) }
+  val heldComponents by com.tftoverlay.app.overlay.OverlayStateStore.heldComponents.collectAsState()
+  val totalHeldCompCount = remember(heldComponents) { heldComponents.values.sum() }
 
   val activeDeck = remember(expandedDeckId, deckVersion) {
     expandedDeckId?.let { id -> TftRepository.decks.find { it.id == id } }
@@ -688,13 +734,28 @@ fun OverlayPanelContent(
 
               else -> {
                 Text(
-                  text = "v19.2b (시즌 19)",
+                  text = "v19.2b",
                   color = Color.White,
-                  fontSize = 12.sp,
+                  fontSize = 11.5.sp,
                   fontWeight = FontWeight.Bold,
                   maxLines = 1
                 )
                 Spacer(modifier = Modifier.weight(1f))
+                // 내 재료로 덱 각보기 토글
+                val matcherActive = showItemMatcher || totalHeldCompCount > 0
+                Text(
+                  text = if (totalHeldCompCount > 0) "각보기($totalHeldCompCount)" else "각보기",
+                  color = if (matcherActive) Color.Black else HextechGoldBright,
+                  fontSize = 9.sp,
+                  fontWeight = FontWeight.ExtraBold,
+                  modifier = Modifier
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(if (matcherActive) LolchessHexGold else Color(0xFF28241C))
+                    .border(0.7.dp, LolchessHexGold.copy(alpha = 0.7f), RoundedCornerShape(5.dp))
+                    .clickable { showItemMatcher = !showItemMatcher }
+                    .padding(horizontal = 5.dp, vertical = 3.dp)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
                 // 검색 토글
                 Box(
                   modifier = Modifier
@@ -781,6 +842,8 @@ fun OverlayPanelContent(
                   CompactDeckListView(
                     pinnedDeckId = pinnedDeckId,
                     showSearchBar = showSearchBar,
+                    showItemMatcher = showItemMatcher,
+                    heldComponents = heldComponents,
                     onSelectDeck = { deck ->
                       com.tftoverlay.app.overlay.OverlayStateStore.setExpandedDeckId(deck.id)
                       com.tftoverlay.app.overlay.OverlayStateStore.setBuilderExpanded(false)
@@ -879,15 +942,18 @@ private fun CompactTierDot(tier: DeckTier) {
 private fun CompactDeckListView(
   pinnedDeckId: String?,
   showSearchBar: Boolean,
+  showItemMatcher: Boolean,
+  heldComponents: Map<String, Int>,
   onSelectDeck: (TftDeck) -> Unit,
   onChampionClick: (ChampionInfo) -> Unit
 ) {
   var query by remember { mutableStateOf("") }
   var selectedTier by remember { mutableStateOf<DeckTier?>(null) }
   val deckVersion by com.tftoverlay.app.overlay.OverlayStateStore.deckDataVersion.collectAsState()
+  val hasHeldItems = heldComponents.values.sum() > 0
 
-  val filteredDecks = remember(query, selectedTier, pinnedDeckId, deckVersion) {
-    TftRepository.decks
+  val rankedDecks: List<DeckItemMatchResult> = remember(query, selectedTier, pinnedDeckId, deckVersion, heldComponents) {
+    val base = TftRepository.decks
       .filter { deck ->
         val matchesTier = selectedTier == null || deck.tier == selectedTier
         val q = query.trim()
@@ -899,10 +965,107 @@ private fun CompactDeckListView(
           }
         matchesTier && matchesQuery
       }
-      .sortedByDescending { it.id == pinnedDeckId }
+      .map { deck -> DeckAssistHelper.matchDeckWithComponents(deck, heldComponents) }
+
+    if (hasHeldItems) {
+      base.sortedWith(
+        compareByDescending<DeckItemMatchResult> { it.craftableItems.size }
+          .thenByDescending { it.matchPercent }
+          .thenBy { it.deck.tier.ordinal }
+      )
+    } else {
+      base.sortedByDescending { it.deck.id == pinnedDeckId }
+    }
   }
 
   Column(modifier = Modifier.fillMaxSize()) {
+    // 1. 내 재료로 추천 덱 각보기 바 (8종 재료 톡톡 눌러 선택)
+    if (showItemMatcher || hasHeldItems) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .background(Color(0xFF191C25))
+          .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+          Text(
+            text = if (hasHeldItems) "내 재료 ${heldComponents.values.sum()}개 기준 추천 순 정렬됨" else "보유 재료를 탭하면 맞는 덱을 자동 추천해요",
+            color = if (hasHeldItems) SuccessGreen else LolchessHexGold,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Bold
+          )
+          if (hasHeldItems) {
+            Text(
+              text = "초기화",
+              color = HextechCyan,
+              fontSize = 9.5.sp,
+              fontWeight = FontWeight.Bold,
+              modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color(0xFF252933))
+                .clickable { com.tftoverlay.app.overlay.OverlayStateStore.clearHeldComponents() }
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+          }
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          TftRepository.components.forEach { comp ->
+            val cnt = heldComponents[comp.id] ?: 0
+            Box(
+              modifier = Modifier
+                .size(34.dp)
+                .clickable { com.tftoverlay.app.overlay.OverlayStateStore.cycleHeldComponent(comp.id) },
+              contentAlignment = Alignment.Center
+            ) {
+              CachedIconImage(
+                url = comp.iconUrl,
+                contentDescription = comp.shortName,
+                decodeSizePx = 64,
+                modifier = Modifier
+                  .size(28.dp)
+                  .alpha(if (cnt > 0 || !hasHeldItems) 1f else 0.45f)
+                  .clip(CircleShape)
+                  .border(
+                    width = if (cnt > 0) 2.dp else 1.dp,
+                    color = if (cnt > 0) LolchessHexGold else Color(comp.badgeColorHex).copy(alpha = 0.6f),
+                    shape = CircleShape
+                  )
+              )
+              if (cnt > 0) {
+                Box(
+                  modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(LolchessHexGold)
+                    .border(0.8.dp, Color.Black, CircleShape),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Text(
+                    text = "$cnt",
+                    color = Color.Black,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = 9.sp
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+      HorizontalDivider(color = LolchessDivider, thickness = 1.dp)
+    }
+
     if (showSearchBar || query.isNotEmpty() || selectedTier != null) {
       Row(
         modifier = Modifier
@@ -968,10 +1131,11 @@ private fun CompactDeckListView(
       modifier = Modifier.fillMaxSize(),
       contentPadding = PaddingValues(bottom = 8.dp)
     ) {
-      items(filteredDecks, key = { it.id }, contentType = { "compact_deck_row" }) { deck ->
+      items(rankedDecks, key = { it.deck.id }, contentType = { "compact_deck_row" }) { match ->
         CompactDeckRow(
-          deck = deck,
-          onClick = { onSelectDeck(deck) },
+          deck = match.deck,
+          itemMatch = if (hasHeldItems) match else null,
+          onClick = { onSelectDeck(match.deck) },
           onChampionClick = onChampionClick
         )
         HorizontalDivider(color = LolchessDivider.copy(alpha = 0.8f), thickness = 1.dp)
@@ -983,6 +1147,7 @@ private fun CompactDeckListView(
 @Composable
 private fun CompactDeckRow(
   deck: TftDeck,
+  itemMatch: DeckItemMatchResult? = null,
   onClick: () -> Unit,
   onChampionClick: (ChampionInfo) -> Unit
 ) {
@@ -1008,19 +1173,62 @@ private fun CompactDeckRow(
         modifier = Modifier.weight(1f)
       )
       Spacer(modifier = Modifier.width(4.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        deck.traits.take(3).forEach { tr ->
+      if (itemMatch != null) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+          val badgeBg = when {
+            itemMatch.matchPercent >= 80 -> Color(0xFF065F46)
+            itemMatch.matchPercent >= 50 -> Color(0xFF713F12)
+            else -> Color(0xFF242834)
+          }
+          val badgeTxt = when {
+            itemMatch.matchPercent >= 80 -> Color(0xFF6EE7B7)
+            itemMatch.matchPercent >= 50 -> Color(0xFFFDE68A)
+            else -> TextMuted
+          }
           Text(
-            text = tr,
-            color = Color(0xFFD1D5DB),
-            fontSize = 8.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            text = if (itemMatch.craftableItems.isNotEmpty()) {
+              "일치 ${itemMatch.matchPercent}% · 제작 ${itemMatch.craftableItems.size}"
+            } else {
+              "일치 ${itemMatch.matchPercent}%"
+            },
+            color = badgeTxt,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.ExtraBold,
             modifier = Modifier
               .clip(RoundedCornerShape(4.dp))
-              .background(Color(0xFF242834))
-              .padding(horizontal = 4.dp, vertical = 1.dp)
+              .background(badgeBg)
+              .padding(horizontal = 5.dp, vertical = 2.dp)
           )
+          itemMatch.craftableItems.take(2).forEach { ci ->
+            CachedIconImage(
+              url = ci.iconUrl,
+              contentDescription = ci.name,
+              decodeSizePx = 36,
+              modifier = Modifier
+                .size(14.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .border(0.7.dp, SuccessGreen, RoundedCornerShape(3.dp))
+            )
+          }
+        }
+      } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+          deck.traits.take(3).forEach { tr ->
+            Text(
+              text = tr,
+              color = Color(0xFFD1D5DB),
+              fontSize = 8.sp,
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 1,
+              modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color(0xFF242834))
+                .padding(horizontal = 4.dp, vertical = 1.dp)
+            )
+          }
         }
       }
     }
@@ -1260,7 +1468,36 @@ private fun DedicatedDeckDetailView(
           }
         }
 
-        // 4. 증강체 + 재료 개수 + 2열 아이템 조합표 (영상 00:21~00:23)
+        // 3.5 라운드별 레벨업·리롤 1줄 치트시트 (Feature 5)
+        val tempoLine = remember(deck.id, deckVersion) { DeckAssistHelper.tempoCheatSheet(deck) }
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xFF1A202E))
+            .border(0.8.dp, HextechCyan.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            text = "⏱ 템포",
+            color = HextechCyan,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold
+          )
+          Spacer(modifier = Modifier.width(5.dp))
+          Text(
+            text = tempoLine,
+            color = Color(0xFFE5E7EB),
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+          )
+        }
+
+        // 4. 증강체 + 재료 개수(자동 차감) + 2열 아이템 조합표(완성 체크)
         DeckAugmentsAndItemsSection(deck = deck)
 
         // 5. 🔒 해금 조건 (영상 00:23, 00:30)
@@ -1401,27 +1638,22 @@ private fun DedicatedDeckDetailView(
 @Composable
 private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
   var selectedAugmentTip by remember(deck.id) { mutableStateOf<String?>(null) }
+  val allCheckedMap by com.tftoverlay.app.overlay.OverlayStateStore.checkedItemsByDeck.collectAsState()
+  val checkedCounts = allCheckedMap[deck.id] ?: emptyMap()
 
   val allDeckItemIds = remember(deck.id, deck.finalUnits) {
     deck.finalUnits.flatMap { it.itemIds }
   }
-  val uniqueCompletedItems = remember(allDeckItemIds) {
-    allDeckItemIds
-      .distinct()
-      .mapNotNull { TftRepository.findCompletedItem(it) }
+  val neededCountByItemId = remember(allDeckItemIds) {
+    val map = linkedMapOf<String, Int>()
+    allDeckItemIds.forEach { id -> map[id] = (map[id] ?: 0) + 1 }
+    map
   }
-  val componentCounts = remember(allDeckItemIds) {
-    val counts = linkedMapOf<String, Int>()
-    allDeckItemIds.forEach { itemId ->
-      val item = TftRepository.findCompletedItem(itemId) ?: return@forEach
-      counts[item.comp1Id] = (counts[item.comp1Id] ?: 0) + 1
-      counts[item.comp2Id] = (counts[item.comp2Id] ?: 0) + 1
-    }
-    counts.entries
-      .sortedByDescending { it.value }
-      .mapNotNull { (compId, cnt) ->
-        TftRepository.findComponent(compId)?.let { it to cnt }
-      }
+  val uniqueCompletedItems = remember(neededCountByItemId) {
+    neededCountByItemId.keys.mapNotNull { TftRepository.findCompletedItem(it) }
+  }
+  val remainingInfo = remember(deck.id, allDeckItemIds, checkedCounts) {
+    DeckAssistHelper.computeRemainingComponents(deck, checkedCounts)
   }
 
   Column(
@@ -1509,13 +1741,44 @@ private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
     if (uniqueCompletedItems.isNotEmpty()) {
       HorizontalDivider(color = LolchessDivider, thickness = 1.dp)
 
-      // 2. 재료별 필요 개수 배지 줄 (영상 00:21~00:22)
-      if (componentCounts.isNotEmpty()) {
+      // 2. 남은 초밥집 재료 헤더 + 초기화 + 실시간 차감 배지 줄
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+      ) {
+        Text(
+          text = if (remainingInfo.totalItemsChecked > 0) {
+            "남은 초밥 재료 (완성 ${remainingInfo.totalItemsChecked}/${remainingInfo.totalItemsNeeded})"
+          } else {
+            "초밥 재료 · 아래 완성템 탭하면 자동 차감"
+          },
+          color = if (remainingInfo.totalItemsChecked > 0) SuccessGreen else Color(0xFF9CA3AF),
+          fontSize = 9.5.sp,
+          fontWeight = FontWeight.Bold
+        )
+        if (remainingInfo.totalItemsChecked > 0) {
+          Text(
+            text = "초기화",
+            color = HextechCyan,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+              .clip(RoundedCornerShape(4.dp))
+              .background(Color(0xFF252933))
+              .clickable { com.tftoverlay.app.overlay.OverlayStateStore.clearCheckedItemsForDeck(deck.id) }
+              .padding(horizontal = 6.dp, vertical = 2.dp)
+          )
+        }
+      }
+
+      if (remainingInfo.remainingByComponent.isNotEmpty()) {
         Row(
           horizontalArrangement = Arrangement.spacedBy(7.dp),
           modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
         ) {
-          componentCounts.forEach { (comp, count) ->
+          remainingInfo.remainingByComponent.forEach { (comp, remCount) ->
+            val finished = remCount <= 0
             Box(modifier = Modifier.size(30.dp)) {
               CachedIconImage(
                 url = comp.iconUrl,
@@ -1523,21 +1786,22 @@ private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
                 decodeSizePx = 64,
                 modifier = Modifier
                   .size(26.dp)
+                  .alpha(if (finished) 0.35f else 1f)
                   .clip(CircleShape)
-                  .border(1.2.dp, Color(comp.badgeColorHex), CircleShape)
+                  .border(1.2.dp, if (finished) SuccessGreen else Color(comp.badgeColorHex), CircleShape)
               )
               Box(
                 modifier = Modifier
                   .align(Alignment.BottomEnd)
                   .size(14.dp)
                   .clip(CircleShape)
-                  .background(Color(0xFF101218))
-                  .border(1.dp, Color(0xFFD1D5DB), CircleShape),
+                  .background(if (finished) SuccessGreen else Color(0xFF101218))
+                  .border(1.dp, if (finished) Color.White else Color(0xFFD1D5DB), CircleShape),
                 contentAlignment = Alignment.Center
               ) {
                 Text(
-                  text = "$count",
-                  color = Color.White,
+                  text = if (finished) "✓" else "$remCount",
+                  color = if (finished) Color.Black else Color.White,
                   fontSize = 8.sp,
                   fontWeight = FontWeight.ExtraBold,
                   lineHeight = 9.sp
@@ -1548,8 +1812,8 @@ private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
         }
       }
 
-      // 3. 조합 완성 아이템 2열 조합표 (영상 00:22~00:23)
-      Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+      // 3. 조합 완성 아이템 2열 조합표 (탭하면 완성 체크 & 위 재료에서 자동 차감!)
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         uniqueCompletedItems.chunked(2).forEach { pair ->
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1558,27 +1822,71 @@ private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
             pair.forEach { item ->
               val c1 = TftRepository.findComponent(item.comp1Id)
               val c2 = TftRepository.findComponent(item.comp2Id)
+              val neededCnt = neededCountByItemId[item.id] ?: 1
+              val doneCnt = (checkedCounts[item.id] ?: 0).coerceIn(0, neededCnt)
+              val isAllDone = doneCnt >= neededCnt
+              val isPartial = doneCnt in 1 until neededCnt
+
               Row(
                 modifier = Modifier
                   .weight(1f)
-                  .padding(vertical = 2.dp),
+                  .clip(RoundedCornerShape(5.dp))
+                  .background(
+                    when {
+                      isAllDone -> Color(0xFF13261F)
+                      isPartial -> Color(0xFF242218)
+                      else -> Color.Transparent
+                    }
+                  )
+                  .border(
+                    width = if (isAllDone || isPartial) 0.8.dp else 0.dp,
+                    color = when {
+                      isAllDone -> SuccessGreen.copy(alpha = 0.7f)
+                      isPartial -> LolchessHexGold.copy(alpha = 0.7f)
+                      else -> Color.Transparent
+                    },
+                    shape = RoundedCornerShape(5.dp)
+                  )
+                  .clickable {
+                    com.tftoverlay.app.overlay.OverlayStateStore.cycleCheckedItem(deck.id, item.id, neededCnt)
+                  }
+                  .padding(horizontal = 3.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically
               ) {
-                CachedIconImage(
-                  url = item.iconUrl,
-                  contentDescription = item.name,
-                  decodeSizePx = 48,
-                  modifier = Modifier
-                    .size(22.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .border(0.8.dp, LolchessHexGold.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
-                )
+                Box(modifier = Modifier.size(22.dp)) {
+                  CachedIconImage(
+                    url = item.iconUrl,
+                    contentDescription = item.name,
+                    decodeSizePx = 48,
+                    modifier = Modifier
+                      .fillMaxSize()
+                      .alpha(if (isAllDone) 0.45f else 1f)
+                      .clip(RoundedCornerShape(4.dp))
+                      .border(0.8.dp, if (isAllDone) SuccessGreen else LolchessHexGold.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                  )
+                  if (isAllDone) {
+                    Box(
+                      modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(4.dp)),
+                      contentAlignment = Alignment.Center
+                    ) {
+                      Text("✓", color = SuccessGreen, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                  }
+                }
                 Spacer(modifier = Modifier.width(5.dp))
+                val labelText = when {
+                  neededCnt > 1 && doneCnt > 0 -> "${item.name} ($doneCnt/$neededCnt)"
+                  neededCnt > 1 -> "${item.name} ×$neededCnt"
+                  else -> item.name
+                }
                 Text(
-                  text = item.name,
-                  color = Color(0xFFE5E7EB),
+                  text = labelText,
+                  color = if (isAllDone) Color(0xFF6EE7B7) else Color(0xFFE5E7EB),
                   fontSize = 9.5.sp,
-                  fontWeight = FontWeight.Medium,
+                  fontWeight = if (isAllDone || isPartial) FontWeight.Bold else FontWeight.Medium,
+                  textDecoration = if (isAllDone) TextDecoration.LineThrough else TextDecoration.None,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                   modifier = Modifier.weight(1f)
@@ -1589,16 +1897,16 @@ private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
                     url = c1.iconUrl,
                     contentDescription = c1.shortName,
                     decodeSizePx = 40,
-                    modifier = Modifier.size(15.dp).clip(CircleShape)
+                    modifier = Modifier.size(14.dp).alpha(if (isAllDone) 0.4f else 1f).clip(CircleShape)
                   )
                 }
-                Text("+", color = TextMuted, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 1.dp))
+                Text("+", color = TextMuted, fontSize = 8.5.sp, modifier = Modifier.padding(horizontal = 1.dp))
                 if (c2 != null) {
                   CachedIconImage(
                     url = c2.iconUrl,
                     contentDescription = c2.shortName,
                     decodeSizePx = 40,
-                    modifier = Modifier.size(15.dp).clip(CircleShape)
+                    modifier = Modifier.size(14.dp).alpha(if (isAllDone) 0.4f else 1f).clip(CircleShape)
                   )
                 }
               }

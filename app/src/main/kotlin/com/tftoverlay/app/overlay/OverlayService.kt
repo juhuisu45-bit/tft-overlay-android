@@ -1,5 +1,6 @@
 package com.tftoverlay.app.overlay
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -16,6 +17,7 @@ import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
@@ -87,10 +89,11 @@ class OverlayService : Service() {
   private var captureManager: ScreenCaptureManager? = null
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-  private var bubbleX = 24
+  private var bubbleX = 12
   private var bubbleY = 260
   private var panelX = 8
   private var panelY = 140
+  private var snapAnimator: ValueAnimator? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -402,12 +405,56 @@ class OverlayService : Service() {
     OverlayStateStore.setDraggingBubble(false)
     if (shouldClose) {
       stopSelf()
+      return
+    }
+    if (OverlayStateStore.settings.value.edgeSnapEnabled && !OverlayStateStore.isExpanded.value) {
+      snapBubbleToNearestEdge()
+    }
+  }
+
+  /**
+   * 위젯을 놓았을 때 화면 좌/우 가장자리 중 가까운 쪽으로 자석처럼 부드럽게 스냅.
+   */
+  private fun snapBubbleToNearestEdge() {
+    val view = overlayView ?: return
+    val params = layoutParams ?: return
+    val (screenW, _) = getScreenDimensions()
+    val density = resources.displayMetrics.density
+    val bubblePx = (OverlayStateStore.settings.value.bubbleSizeDp * density).toInt()
+    val marginPx = (4 * density).toInt()
+    val startX = params.x
+    val targetX = if (startX + bubblePx / 2 < screenW / 2) {
+      marginPx
+    } else {
+      (screenW - bubblePx - marginPx).coerceAtLeast(marginPx)
+    }
+    if (startX == targetX) return
+
+    snapAnimator?.cancel()
+    snapAnimator = ValueAnimator.ofInt(startX, targetX).apply {
+      duration = 180L
+      interpolator = DecelerateInterpolator()
+      addUpdateListener { anim ->
+        if (OverlayStateStore.isExpanded.value) {
+          cancel()
+          return@addUpdateListener
+        }
+        val xVal = anim.animatedValue as Int
+        params.x = xVal
+        bubbleX = xVal
+        try {
+          windowManager.updateViewLayout(view, params)
+        } catch (_: Exception) {
+        }
+      }
+      start()
     }
   }
 
   private fun moveOverlayBy(dx: Float, dy: Float, isPanel: Boolean) {
     val view = overlayView ?: return
     val params = layoutParams ?: return
+    if (!isPanel) snapAnimator?.cancel()
     val (screenW, screenH) = getScreenDimensions()
     val density = resources.displayMetrics.density
 
@@ -441,6 +488,8 @@ class OverlayService : Service() {
 
   override fun onDestroy() {
     super.onDestroy()
+    snapAnimator?.cancel()
+    snapAnimator = null
     OverlayStateStore.setOverlayRunning(false)
     OverlayStateStore.setHasMediaProjection(false)
     captureManager?.stop()

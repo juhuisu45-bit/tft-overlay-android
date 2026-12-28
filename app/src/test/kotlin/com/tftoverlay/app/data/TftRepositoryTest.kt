@@ -2,6 +2,7 @@ package com.tftoverlay.app.data
 
 import com.tftoverlay.app.sync.MetaSyncScheduler
 import com.tftoverlay.app.util.AppUpdateManager
+import com.tftoverlay.app.util.DeckAssistHelper
 import com.tftoverlay.app.util.KoreanSearch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -131,10 +132,40 @@ class TftRepositoryTest {
   fun overlaySettings_defaultsKeepWindowOpenOnOutsideTouchAndSupportAll4Shapes() {
     val defaults = OverlaySettings()
     assertFalse("Default should keep window open on outside touch", defaults.collapseOnOutsideTouch)
+    assertTrue("Edge snap should be enabled by default", defaults.edgeSnapEnabled)
+    assertTrue("Auto dim should be enabled by default", defaults.autoDimBubble)
     assertEquals(BubbleShape.HEXAGON, defaults.bubbleShape)
     assertEquals(52, defaults.bubbleSizeDp)
     assertEquals(0xFFC9A86AL, defaults.bubbleBorderColorHex)
     assertEquals(listOf("동그라미", "네모", "육각형", "세모"), BubbleShape.entries.map { it.label })
+  }
+
+  @Test
+  fun deckAssistHelper_matchesComponentsSubtraictsCheckedAndGeneratesTempo() {
+    val assetFile = java.io.File("src/main/assets/season19_meta.json")
+    try {
+      val parsed = TftRepository.applyRemoteMetaBundle(assetFile.readText())
+      val qiyana = parsed.first { it.id == "s19-01" }
+
+      // 1. 보유 재료로 덱 각보기: 장갑 + 여눈 -> 정의의 손길 바로 제작 가능 & 100% 일치
+      val match = DeckAssistHelper.matchDeckWithComponents(qiyana, mapOf("glove" to 1, "tear" to 1))
+      assertEquals(100, match.matchPercent)
+      assertTrue(match.craftableItems.any { it.id == "hoj" })
+
+      // 2. 완성템 체크 -> 남은 초밥 재료 자동 차감 (hoj 2개 중 1개 완료 -> 장갑 1, 여눈 1 차감)
+      val before = DeckAssistHelper.computeRemainingComponents(qiyana, emptyMap())
+      val after = DeckAssistHelper.computeRemainingComponents(qiyana, mapOf("hoj" to 1))
+      val gloveBefore = before.remainingByComponent.first { it.first.id == "glove" }.second
+      val gloveAfter = after.remainingByComponent.first { it.first.id == "glove" }.second
+      assertEquals(gloveBefore - 1, gloveAfter)
+      assertEquals(1, after.totalItemsChecked)
+
+      // 3. 라운드별 템포 치트시트
+      val tempo = DeckAssistHelper.tempoCheatSheet(qiyana)
+      assertTrue("6렙 리롤 타이밍 포함되어야 함: $tempo", tempo.contains("6렙") && tempo.contains("3성"))
+    } finally {
+      TftRepository.clearRemoteOverrides()
+    }
   }
 
   @Test

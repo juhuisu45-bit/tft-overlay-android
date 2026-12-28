@@ -833,6 +833,54 @@ fun DashboardScreen(
                 colors = SwitchDefaults.colors(checkedThumbColor = HextechBg, checkedTrackColor = HextechGold)
               )
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 5. 위젯 가장자리 자석 붙이기 (엣지 스냅)
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text("위젯 가장자리 자석 붙이기", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                  text = "위젯을 놓으면 좌·우 화면 끝선에 자동으로 깔끔하게 붙습니다.",
+                  color = TextSecondary,
+                  fontSize = 10.sp,
+                  lineHeight = 14.sp
+                )
+              }
+              Switch(
+                checked = settings.edgeSnapEnabled,
+                onCheckedChange = { OverlayStateStore.updateEdgeSnapEnabled(it, context) },
+                colors = SwitchDefaults.colors(checkedThumbColor = HextechBg, checkedTrackColor = HextechGold)
+              )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 6. 3초 미사용 시 자동 반투명
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text("위젯 미사용 시 자동 반투명", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                  text = "3초간 만지지 않으면 은은하게 반투명해져 게임 시야를 덜 가립니다.",
+                  color = TextSecondary,
+                  fontSize = 10.sp,
+                  lineHeight = 14.sp
+                )
+              }
+              Switch(
+                checked = settings.autoDimBubble,
+                onCheckedChange = { OverlayStateStore.updateAutoDimBubble(it, context) },
+                colors = SwitchDefaults.colors(checkedThumbColor = HextechBg, checkedTrackColor = HextechGold)
+              )
+            }
           }
         }
 

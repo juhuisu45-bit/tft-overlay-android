@@ -65,6 +65,14 @@ object OverlayStateStore {
   private val _selectedLevelByDeck = MutableStateFlow<Map<String, Int>>(emptyMap())
   val selectedLevelByDeck: StateFlow<Map<String, Int>> = _selectedLevelByDeck.asStateFlow()
 
+  // 인게임 덱별 완성템 제작 체크 상태: deckId -> (itemId -> 완료 개수)
+  private val _checkedItemsByDeck = MutableStateFlow<Map<String, Map<String, Int>>>(emptyMap())
+  val checkedItemsByDeck: StateFlow<Map<String, Map<String, Int>>> = _checkedItemsByDeck.asStateFlow()
+
+  // 내 재료 아이템으로 추천 덱 찾기: componentId -> 보유 개수
+  private val _heldComponents = MutableStateFlow<Map<String, Int>>(emptyMap())
+  val heldComponents: StateFlow<Map<String, Int>> = _heldComponents.asStateFlow()
+
   // 플로팅 아이콘 드래그 시 하단 닫기(X) 영역 상태
   private val _isDraggingBubble = MutableStateFlow(false)
   val isDraggingBubble: StateFlow<Boolean> = _isDraggingBubble.asStateFlow()
@@ -164,6 +172,48 @@ object OverlayStateStore {
   fun updateCollapseOnOutsideTouch(enabled: Boolean, context: Context? = null) {
     _settings.update { it.copy(collapseOnOutsideTouch = enabled) }
     context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
+  }
+
+  fun updateEdgeSnapEnabled(enabled: Boolean, context: Context? = null) {
+    _settings.update { it.copy(edgeSnapEnabled = enabled) }
+    context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
+  }
+
+  fun updateAutoDimBubble(enabled: Boolean, context: Context? = null) {
+    _settings.update { it.copy(autoDimBubble = enabled) }
+    context?.let { LocalPrefsStore.saveOverlaySettings(it, _settings.value) }
+  }
+
+  /**
+   * 덱 내 특정 완성템 제작 완료 개수를 0 -> 1 -> ... -> maxNeeded -> 0 순환 토글.
+   */
+  fun cycleCheckedItem(deckId: String, itemId: String, maxNeeded: Int) {
+    val cap = maxNeeded.coerceAtLeast(1)
+    _checkedItemsByDeck.update { all ->
+      val deckMap = all[deckId]?.toMutableMap() ?: mutableMapOf()
+      val current = deckMap[itemId] ?: 0
+      val next = if (current >= cap) 0 else current + 1
+      if (next == 0) deckMap.remove(itemId) else deckMap[itemId] = next
+      all + (deckId to deckMap)
+    }
+  }
+
+  fun clearCheckedItemsForDeck(deckId: String) {
+    _checkedItemsByDeck.update { it - deckId }
+  }
+
+  /**
+   * 내 보유 재료 개수 순환 (0 -> 1 -> 2 -> 3 -> 0).
+   */
+  fun cycleHeldComponent(compId: String) {
+    _heldComponents.update { map ->
+      val next = ((map[compId] ?: 0) + 1) % 4
+      if (next == 0) map - compId else map + (compId to next)
+    }
+  }
+
+  fun clearHeldComponents() {
+    _heldComponents.value = emptyMap()
   }
 
   fun updateShopRoi(top: Float, bottom: Float) {

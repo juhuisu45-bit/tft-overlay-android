@@ -126,6 +126,8 @@ data class OverlaySettings(
   val bubbleBorderColorHex: Long = 0xFFC9A86AL, // 0L = 테두리 없음
   val bubbleSizeDp: Int = 52,                   // 36..84dp
   val collapseOnOutsideTouch: Boolean = false,  // 기본값 OFF (바깥 눌러도 창 유지)
+  val edgeSnapEnabled: Boolean = true,          // 위젯 놓으면 좌/우 가장자리에 자석 붙이기
+  val autoDimBubble: Boolean = true,            // 3초 미사용 시 위젯 자동 반투명 (시야 방해 최소화)
   val shopRoiTopRatio: Float = 0.78f,
   val shopRoiBottomRatio: Float = 0.97f,
   val shopRoiLeftRatio: Float = 0.16f,
