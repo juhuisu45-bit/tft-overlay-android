@@ -88,8 +88,8 @@ class OverlayService : Service() {
 
   private var bubbleX = 24
   private var bubbleY = 260
-  private var panelX = 24
-  private var panelY = 120
+  private var panelX = 8
+  private var panelY = 140
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -282,13 +282,19 @@ class OverlayService : Service() {
   private fun updateWindowMode(expanded: Boolean) {
     val view = overlayView ?: return
     val params = layoutParams ?: return
+    val (screenW, _) = getScreenDimensions()
+    val density = resources.displayMetrics.density
     if (expanded) {
+      params.width = (screenW - (16 * density).toInt()).coerceAtLeast((320 * density).toInt())
+      params.height = WindowManager.LayoutParams.WRAP_CONTENT
       params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
         WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-      params.x = panelX
+      params.x = panelX.coerceIn(0, (16 * density).toInt())
       params.y = panelY
     } else {
+      params.width = WindowManager.LayoutParams.WRAP_CONTENT
+      params.height = WindowManager.LayoutParams.WRAP_CONTENT
       params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
       params.x = bubbleX
@@ -318,7 +324,7 @@ class OverlayService : Service() {
       val owner = lifecycleOwner ?: return
       val density = resources.displayMetrics.density
       val dismissParams = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -327,7 +333,7 @@ class OverlayService : Service() {
         PixelFormat.TRANSLUCENT
       ).apply {
         gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        y = (42 * density).toInt()
+        y = (28 * density).toInt()
       }
 
       val view = ComposeView(this).apply {
@@ -384,11 +390,11 @@ class OverlayService : Service() {
       bubbleX = params.x
       bubbleY = params.y
 
-      // 하단 중앙 닫기(X) 영역 진입 여부 판정
+      // 하단 '드래그해서 종료' 카드 영역 진입 여부 판정
       val centerX = bubbleX + bubblePx / 2
       val centerY = bubbleY + bubblePx / 2
-      val overDismiss = abs(centerX - screenW / 2) < (96 * density) &&
-        centerY > screenH - (168 * density)
+      val overDismiss = abs(centerX - screenW / 2) < (screenW * 0.42f) &&
+        centerY > screenH - (180 * density)
       OverlayStateStore.setHoveringDismiss(overDismiss)
     }
     try {

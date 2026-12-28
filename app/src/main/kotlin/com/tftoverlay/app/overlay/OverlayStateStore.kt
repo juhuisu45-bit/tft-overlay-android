@@ -58,6 +58,9 @@ object OverlayStateStore {
   private val _expandedDeckId = MutableStateFlow<String?>(null)
   val expandedDeckId: StateFlow<String?> = _expandedDeckId.asStateFlow()
 
+  private val _isBuilderExpanded = MutableStateFlow(true)
+  val isBuilderExpanded: StateFlow<Boolean> = _isBuilderExpanded.asStateFlow()
+
   private val _selectedLevelByDeck = MutableStateFlow<Map<String, Int>>(emptyMap())
   val selectedLevelByDeck: StateFlow<Map<String, Int>> = _selectedLevelByDeck.asStateFlow()
 
@@ -95,6 +98,14 @@ object OverlayStateStore {
 
   fun setExpandedDeckId(deckId: String?) {
     _expandedDeckId.value = deckId
+  }
+
+  fun setBuilderExpanded(expanded: Boolean) {
+    _isBuilderExpanded.value = expanded
+  }
+
+  fun toggleBuilderExpanded() {
+    _isBuilderExpanded.value = !_isBuilderExpanded.value
   }
 
   fun setSelectedLevelForDeck(deckId: String, level: Int) {
