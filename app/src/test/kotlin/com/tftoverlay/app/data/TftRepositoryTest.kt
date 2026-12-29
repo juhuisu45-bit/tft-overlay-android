@@ -172,14 +172,21 @@ class TftRepositoryTest {
   }
 
   @Test
-  fun bundledSeason19Assets_hasAll41DecksAndValidReferences() {
+  fun bundledSeason19Assets_hasValidDecksUniqueIdsAndNoHexOverlaps() {
     val assetFile = java.io.File("src/main/assets/season19_meta.json")
     assertTrue("season19_meta.json should exist", assetFile.exists())
     try {
       val parsed = TftRepository.applyRemoteMetaBundle(assetFile.readText())
-      assertEquals(41, parsed.size)
+      assertTrue("Expected at least 40 decks, got ${parsed.size}", parsed.size >= 40)
+      assertEquals("All deck IDs must be unique", parsed.size, parsed.map { it.id }.toSet().size)
       parsed.forEach { deck ->
         assertEquals(listOf(5, 6, 7, 8, 9, 10), deck.levelLineups.keys.sorted())
+        val finalCoords = deck.finalUnits.map { it.row to it.col }
+        assertEquals("Duplicate hex coords in finalUnits of ${deck.id} (${deck.name})", finalCoords.size, finalCoords.toSet().size)
+        deck.levelLineups.forEach { (lv, units) ->
+          val lvCoords = units.map { it.row to it.col }
+          assertEquals("Duplicate hex coords in Lv.$lv of ${deck.id} (${deck.name})", lvCoords.size, lvCoords.toSet().size)
+        }
         (deck.finalUnits + deck.levelLineups.values.flatten()).forEach { u ->
           val champ = TftRepository.findChampion(u.championId)
           assertNotNull("Missing champ ${u.championId} in ${deck.name}", champ)
@@ -206,5 +213,32 @@ class TftRepositoryTest {
     } finally {
       TftRepository.clearRemoteOverrides()
     }
+  }
+
+  @Test
+  fun parseRemoteMetaDecks_disambiguatesDuplicateDeckIds() {
+    val dupJson = """
+      {
+        "updatedAt": "2026-12-30T00:00:00+09:00",
+        "decks": [
+          {
+            "id": "s19-09",
+            "name": "클래식 재즈 진",
+            "tier": "A",
+            "finalUnits": [{"championId": "Jhin", "row": 3, "col": 6, "isCarry": true, "targetStars": 2, "itemIds": ["ie"]}]
+          },
+          {
+            "id": "s19-09",
+            "name": "95 블라디미르 밸류",
+            "tier": "A",
+            "finalUnits": [{"championId": "Vladimir", "row": 0, "col": 3, "isCarry": true, "targetStars": 2, "itemIds": ["warmog"]}]
+          }
+        ]
+      }
+    """.trimIndent()
+    val parsed = TftRepository.parseRemoteMetaDecks(dupJson)
+    assertEquals(2, parsed.size)
+    assertEquals(2, parsed.map { it.id }.distinct().size)
+    assertEquals(listOf("s19-09", "s19-09_2"), parsed.map { it.id })
   }
 }

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -1131,7 +1132,11 @@ private fun CompactDeckListView(
       modifier = Modifier.fillMaxSize(),
       contentPadding = PaddingValues(bottom = 8.dp)
     ) {
-      items(rankedDecks, key = { it.deck.id }, contentType = { "compact_deck_row" }) { match ->
+      itemsIndexed(
+        rankedDecks,
+        key = { idx, match -> "${match.deck.id}_$idx" },
+        contentType = { _, _ -> "compact_deck_row" }
+      ) { _, match ->
         CompactDeckRow(
           deck = match.deck,
           itemMatch = if (hasHeldItems) match else null,
@@ -2151,7 +2156,11 @@ private fun ItemsTab(pinnedDeckId: String?) {
       verticalArrangement = Arrangement.spacedBy(5.dp),
       contentPadding = PaddingValues(bottom = 8.dp)
     ) {
-      items(results, key = { it.id }, contentType = { "item_row" }) { item ->
+      itemsIndexed(
+        results,
+        key = { idx, item -> "${item.id}_$idx" },
+        contentType = { _, _ -> "item_row" }
+      ) { _, item ->
         val isPinnedCore = item.id in pinnedItemIds
         val c1 = TftRepository.findComponent(item.comp1Id)
         val c2 = TftRepository.findComponent(item.comp2Id)
@@ -2356,7 +2365,11 @@ private fun AugmentsTab(pinnedDeckId: String?) {
       verticalArrangement = Arrangement.spacedBy(6.dp),
       contentPadding = PaddingValues(bottom = 10.dp)
     ) {
-      items(filtered, key = { it.id }, contentType = { "augment_card" }) { aug ->
+      itemsIndexed(
+        filtered,
+        key = { idx, aug -> "${aug.id}_$idx" },
+        contentType = { _, _ -> "augment_card" }
+      ) { _, aug ->
         val gradeCol = Color(aug.grade.colorHex)
         val isPinnedRec = pinnedAugmentKeywords.any { kw ->
           aug.name.contains(kw) || kw.contains(aug.name.substringBefore(" "))

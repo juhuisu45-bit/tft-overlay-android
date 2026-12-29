@@ -253,7 +253,7 @@ fun ChampionDetailOverlay(
         }
 
         // 3. 추천 아이템 목록 (실제 아이템 아이콘 + 조합 재료 아이콘)
-        itemsIndexed(recommendedItems, key = { _, item -> item.id }) { idx, item ->
+        itemsIndexed(recommendedItems, key = { idx, item -> "${item.id}_$idx" }) { idx, item ->
           val isBis = idx < 3
           val c1 = TftRepository.findComponent(item.comp1Id)
           val c2 = TftRepository.findComponent(item.comp2Id)

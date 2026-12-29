@@ -1456,8 +1456,16 @@ object TftRepository {
 
   fun parseRemoteMetaDecks(rawJson: String): List<TftDeck> {
     val bundle = json.decodeFromString(RemoteMetaBundle.serializer(), rawJson)
-    return bundle.decks.mapNotNull { dto ->
-      if (dto.name.isBlank() || dto.finalUnits.isEmpty()) return@mapNotNull null
+    val usedDeckIds = hashSetOf<String>()
+    return bundle.decks.mapIndexedNotNull { idx, dto ->
+      if (dto.name.isBlank() || dto.finalUnits.isEmpty()) return@mapIndexedNotNull null
+      val baseId = dto.id.ifBlank { "deck-${idx + 1}" }
+      var uniqueId = baseId
+      var suffix = 2
+      while (!usedDeckIds.add(uniqueId)) {
+        uniqueId = "${baseId}_$suffix"
+        suffix++
+      }
       val tier = when (dto.tier.uppercase()) {
         "S" -> DeckTier.S
         "A" -> DeckTier.A
@@ -1472,7 +1480,7 @@ object TftRepository {
         lv to list.map { DeckUnit(it.championId, it.row, it.col, it.isCarry, it.targetStars, it.itemIds) }
       }.toMap()
       TftDeck(
-        id = dto.id,
+        id = uniqueId,
         name = dto.name,
         tier = tier,
         playstyle = dto.playstyle,

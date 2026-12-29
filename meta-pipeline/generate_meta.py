@@ -610,8 +610,17 @@ def fetch_lolchess_bundle(
         champ_by_id[app_id] = entry
 
     # 덱 리스트 변환 (LoLCHESS guideDecks 실시간 순위·티어·배치·아이템 반영)
+    # 1) 기존에 매칭된 덱 ID를 먼저 예약해, 새로 등장한 덱이 기존 덱 ID(예: s19-09)를 훔치지 못하도록 방지
+    reserved_ids: set[str] = set()
+    for g in guide_decks:
+        n_tmp, _ = format_lolchess_deck_name(g.get("name", ""), g.get("tier", ""))
+        pd_tmp = existing_decks_by_norm_name.get(normalize_deck_name_for_match(n_tmp), {})
+        if pd_tmp.get("id"):
+            reserved_ids.add(pd_tmp["id"])
+
     decks_out: list[dict] = []
     used_ids: set[str] = set()
+    next_seq = 1
     for idx, g in enumerate(guide_decks, start=1):
         name, tier = format_lolchess_deck_name(g.get("name", ""), g.get("tier", ""))
         norm_name = normalize_deck_name_for_match(name)
@@ -619,7 +628,12 @@ def fetch_lolchess_bundle(
 
         deck_id = prev_d.get("id")
         if not deck_id or deck_id in used_ids:
-            deck_id = f"s{season_num}-{idx:02d}"
+            while True:
+                cand = f"s{season_num}-{next_seq:02d}"
+                next_seq += 1
+                if cand not in used_ids and cand not in reserved_ids:
+                    deck_id = cand
+                    break
         used_ids.add(deck_id)
 
         final_units: list[dict] = []
