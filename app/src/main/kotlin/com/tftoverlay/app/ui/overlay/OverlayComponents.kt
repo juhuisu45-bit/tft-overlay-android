@@ -1240,21 +1240,19 @@ private fun CompactDeckRow(
 
     Spacer(modifier = Modifier.height(4.dp))
 
+    val orderedUnits = remember(deck.id, deck.finalUnits) { deck.finalUnits.sortedByCost() }
     Row(
       horizontalArrangement = Arrangement.spacedBy(3.dp),
       modifier = Modifier
         .fillMaxWidth()
         .horizontalScroll(rememberScrollState())
     ) {
-      deck.finalUnits.forEach { unit ->
-        val champ = TftRepository.findChampion(unit.championId)
-        if (champ != null) {
-          ChampionPortraitStripTile(
-            unit = unit,
-            champion = champ,
-            onClick = { onChampionClick(champ) }
-          )
-        }
+      orderedUnits.forEach { (unit, champ) ->
+        ChampionPortraitStripTile(
+          unit = unit,
+          champion = champ,
+          onClick = { onChampionClick(champ) }
+        )
       }
     }
   }
@@ -1337,22 +1335,20 @@ private fun DedicatedDeckDetailView(
 
       Spacer(modifier = Modifier.height(if (isBuilderExpanded) 2.dp else 4.dp))
 
+      val orderedDetailUnits = remember(deck.id, deck.finalUnits) { deck.finalUnits.sortedByCost() }
       Row(
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier
           .fillMaxWidth()
           .horizontalScroll(rememberScrollState())
       ) {
-        deck.finalUnits.forEach { unit ->
-          val champ = TftRepository.findChampion(unit.championId)
-          if (champ != null) {
-            ChampionPortraitStripTile(
-              unit = unit,
-              champion = champ,
-              compact = isBuilderExpanded,
-              onClick = { onChampionClick(champ) }
-            )
-          }
+        orderedDetailUnits.forEach { (unit, champ) ->
+          ChampionPortraitStripTile(
+            unit = unit,
+            champion = champ,
+            compact = isBuilderExpanded,
+            onClick = { onChampionClick(champ) }
+          )
         }
       }
     }
@@ -1599,7 +1595,12 @@ private fun DedicatedDeckDetailView(
             lineHeight = 15.sp
           )
 
-          val carryUnits = deck.finalUnits.filter { it.itemIds.isNotEmpty() }.take(3)
+          val carryUnits = remember(deck.id, deck.finalUnits) {
+            deck.finalUnits
+              .filter { it.itemIds.isNotEmpty() }
+              .sortedByCost()
+              .take(4)
+          }
           if (carryUnits.isNotEmpty()) {
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -1608,25 +1609,22 @@ private fun DedicatedDeckDetailView(
               fontSize = 11.sp,
               fontWeight = FontWeight.Bold
             )
-            carryUnits.forEach { cu ->
-              val cInfo = TftRepository.findChampion(cu.championId)
-              if (cInfo != null) {
-                val mainNames = cu.itemIds.mapNotNull { TftRepository.findCompletedItem(it)?.name }
-                val altNames = cInfo.recommendedItemIds
-                  .filterNot { cu.itemIds.contains(it) }
-                  .take(3)
-                  .mapNotNull { TftRepository.findCompletedItem(it)?.name }
-                Text(
-                  text = "[${cInfo.name}] 주요: ${mainNames.joinToString(", ")}" +
-                    if (altNames.isNotEmpty()) " / 대체: ${altNames.joinToString(", ")}" else "",
-                  color = Color(0xFFB8BFCC),
-                  fontSize = 10.sp,
-                  lineHeight = 14.sp,
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onChampionClick(cInfo) }
-                )
-              }
+            carryUnits.forEach { (cu, cInfo) ->
+              val mainNames = cu.itemIds.mapNotNull { TftRepository.findCompletedItem(it)?.name }
+              val altNames = cInfo.recommendedItemIds
+                .filterNot { cu.itemIds.contains(it) }
+                .take(3)
+                .mapNotNull { TftRepository.findCompletedItem(it)?.name }
+              Text(
+                text = "[${cInfo.cost}코 ${cInfo.name}] 주요: ${mainNames.joinToString(", ")}" +
+                  if (altNames.isNotEmpty()) " / 대체: ${altNames.joinToString(", ")}" else "",
+                color = Color(0xFFB8BFCC),
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable { onChampionClick(cInfo) }
+              )
             }
           }
         }
@@ -1924,6 +1922,22 @@ private fun DeckAugmentsAndItemsSection(deck: TftDeck) {
       }
     }
   }
+}
+
+/**
+ * 챔피언 리스트를 1골드 -> 2골드 -> 3골드 -> 4골드 -> 5골드 -> 7골드 순으로 정렬 (롤체지지 동일).
+ */
+private fun List<DeckUnit>.sortedByCost(): List<Pair<DeckUnit, ChampionInfo>> {
+  return mapNotNull { unit ->
+    val champ = TftRepository.findChampion(unit.championId) ?: return@mapNotNull null
+    unit to champ
+  }.sortedWith(
+    compareBy<Pair<DeckUnit, ChampionInfo>>(
+      { if (it.second.cost <= 0) 99 else it.second.cost },
+      { it.second.isUnlockable },
+      { it.second.name }
+    )
+  )
 }
 
 /**
