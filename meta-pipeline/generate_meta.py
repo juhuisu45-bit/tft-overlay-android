@@ -334,6 +334,41 @@ def format_lolchess_deck_name(raw_name: str, raw_tier: str) -> tuple[str, str]:
     return name, tier
 
 
+def _dedup_and_spread_coords(units: list[dict]) -> list[dict]:
+    """동일 (championId, row, col) 중복을 제거하고, 서로 다른 기물이 같은 칸에 겹치면 가장 가까운 빈 인접 칸으로 이동."""
+    seen_exact: set[tuple[str, int, int]] = set()
+    occupied: set[tuple[int, int]] = set()
+    result: list[dict] = []
+    for raw in units:
+        u = dict(raw)
+        r = max(0, min(3, int(u.get("row", 0))))
+        c = max(0, min(6, int(u.get("col", 0))))
+        cid = str(u.get("championId", ""))
+        if (cid, r, c) in seen_exact:
+            continue
+        seen_exact.add((cid, r, c))
+        if (r, c) not in occupied:
+            u["row"], u["col"] = r, c
+            occupied.add((r, c))
+            result.append(u)
+            continue
+        placed = False
+        for tr in sorted(range(4), key=lambda x: abs(x - r)):
+            for tc in sorted(range(7), key=lambda x: abs(x - c)):
+                if (tr, tc) not in occupied:
+                    u["row"], u["col"] = tr, tc
+                    occupied.add((tr, tc))
+                    result.append(u)
+                    placed = True
+                    break
+            if placed:
+                break
+        if not placed:
+            u["row"], u["col"] = r, c
+            result.append(u)
+    return result
+
+
 def sync_existing_level_lineups(
     existing_lineups: dict[str, list[dict]],
     final_units: list[dict],
@@ -348,7 +383,7 @@ def sync_existing_level_lineups(
             continue
         lv = int(lv_str)
         if lv == 8 and {u["championId"] for u in units} == set(final_by_champ.keys()):
-            out[lv_str] = [dict(u) for u in final_units]
+            out[lv_str] = _dedup_and_spread_coords([dict(u) for u in final_units])
             continue
         synced = []
         for u in units:
@@ -369,7 +404,7 @@ def sync_existing_level_lineups(
                 synced.append(new_u)
             else:
                 synced.append(dict(u))
-        out[lv_str] = synced
+        out[lv_str] = _dedup_and_spread_coords(synced)
 
     if len(out) == 6:
         return out
