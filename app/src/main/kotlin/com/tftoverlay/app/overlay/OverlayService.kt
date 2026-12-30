@@ -30,6 +30,7 @@ import com.tftoverlay.app.MainActivity
 import com.tftoverlay.app.R
 import com.tftoverlay.app.ui.overlay.DismissZoneContent
 import com.tftoverlay.app.ui.overlay.FloatingBubbleContent
+import com.tftoverlay.app.ui.overlay.OverlayLayoutPolicy
 import com.tftoverlay.app.ui.overlay.OverlayPanelContent
 import com.tftoverlay.app.ui.theme.TFTOverlayTheme
 import kotlin.math.abs
@@ -37,6 +38,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class OverlayService : Service() {
@@ -108,26 +112,25 @@ class OverlayService : Service() {
     OverlayStateStore.setOverlayRunning(true)
 
     serviceScope.launch {
-      OverlayStateStore.isExpanded.collect { expanded ->
-        updateWindowMode(expanded)
+      combine(
+        OverlayStateStore.isExpanded,
+        OverlayStateStore.selectedTab,
+        OverlayStateStore.expandedDeckId.map { it != null },
+        OverlayStateStore.isBuilderExpanded,
+        OverlayStateStore.settings.map { it.panelSize }
+      ) { expanded, tab, hasDeck, builderOpen, panelSize ->
+        listOf(expanded, tab, hasDeck, builderOpen, panelSize)
       }
+        .distinctUntilChanged()
+        .collect { state ->
+          val expanded = state[0] as Boolean
+          updateWindowMode(expanded)
+        }
     }
 
     serviceScope.launch {
       OverlayStateStore.isDraggingBubble.collect { dragging ->
         updateDismissZoneVisibility(dragging)
-      }
-    }
-
-    serviceScope.launch {
-      var lastPanelSize = OverlayStateStore.settings.value.panelSize
-      OverlayStateStore.settings.collect { s ->
-        if (s.panelSize != lastPanelSize) {
-          lastPanelSize = s.panelSize
-          if (OverlayStateStore.isExpanded.value) {
-            updateWindowMode(true)
-          }
-        }
       }
     }
   }
@@ -308,21 +311,50 @@ class OverlayService : Service() {
     val params = layoutParams ?: return
     val (screenW, screenH) = getScreenDimensions()
     val density = resources.displayMetrics.density
-    val isLandscape = screenW > screenH
+    val screenWDp = (screenW / density).toInt().coerceAtLeast(320)
+    val screenHDp = (screenH / density).toInt().coerceAtLeast(320)
+    val isLandscape = OverlayLayoutPolicy.isLandscape(screenWDp, screenHDp)
     if (expanded) {
       // 확장 패널 크기는 플로팅 위젯 아이콘 크기(bubbleSizeDp)와 완전히 분리!
-      // 가로 게임 화면(롤체 모바일)에서도 화면 전체를 가리지 않도록 콤팩트한 고정 폭으로 제한
-      val desiredWidthDp = OverlayStateStore.settings.value.panelSize.widthDp
-      val cappedWidthDp = if (isLandscape) minOf(desiredWidthDp, 386) else minOf(desiredWidthDp, 410)
-      val maxAllowedW = (screenW - (16 * density).toInt()).coerceAtLeast((300 * density).toInt())
-      val finalW = minOf((cappedWidthDp * density).toInt(), maxAllowedW)
+      // 가로 배치툴 펼침 시 4x7 배치도가 한눈에 들어오도록 폭을 확보하고 화면 밖으로 잘리지 않게 자동 보정
+      val panelSize = OverlayStateStore.settings.value.panelSize
+      val selectedTab = OverlayStateStore.selectedTab.value
+      val hasActiveDeck = OverlayStateStore.expandedDeckId.value != null
+      val isBuilderOpen = selectedTab == 0 && hasActiveDeck && OverlayStateStore.isBuilderExpanded.value
+      val finalWidthDp = OverlayLayoutPolicy.panelWidthDp(
+        screenWidthDp = screenWDp,
+        screenHeightDp = screenHDp,
+        panelSize = panelSize,
+        isBuilderOpen = isBuilderOpen
+      )
+      val expectedHeightDp = OverlayLayoutPolicy.expectedPanelHeightDp(
+        screenWidthDp = screenWDp,
+        screenHeightDp = screenHDp,
+        panelSize = panelSize,
+        selectedTab = selectedTab,
+        hasActiveDeck = hasActiveDeck,
+        isBuilderOpen = isBuilderOpen
+      )
+      val finalW = minOf((finalWidthDp * density).toInt(), screenW)
+      val expectedH = minOf((expectedHeightDp * density).toInt(), screenH)
+      val edgeMarginPx = if (isLandscape) (4 * density).toInt() else 0
+      val (clampedX, clampedY) = OverlayLayoutPolicy.clampedPanelOrigin(
+        xPx = panelX,
+        yPx = panelY,
+        panelWidthPx = finalW,
+        panelHeightPx = expectedH,
+        screenWidthPx = screenW,
+        screenHeightPx = screenH,
+        topMarginPx = edgeMarginPx,
+        bottomMarginPx = edgeMarginPx
+      )
       params.width = finalW
       params.height = WindowManager.LayoutParams.WRAP_CONTENT
       params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
         WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-      params.x = panelX.coerceIn(0, (screenW - finalW).coerceAtLeast(0))
-      params.y = panelY.coerceIn(0, (screenH - (180 * density).toInt()).coerceAtLeast(0))
+      params.x = clampedX
+      params.y = clampedY
       panelX = params.x
       panelY = params.y
     } else {

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -104,7 +105,8 @@ private val NameShadow = Shadow(
 fun HexBoardCanvas(
   units: List<DeckUnit>,
   onChampionClick: (ChampionInfo) -> Unit,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  boardHeight: Dp? = null
 ) {
   val rows = 4
   val cols = 7
@@ -115,7 +117,7 @@ fun HexBoardCanvas(
   BoxWithConstraints(
     modifier = modifier
       .fillMaxWidth()
-      .height(if (isLandscape) 166.dp else 206.dp)
+      .height(boardHeight ?: if (isLandscape) 216.dp else 206.dp)
       .background(Color(0xFF10131A), RoundedCornerShape(8.dp))
       .border(1.dp, HextechBorder.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
       .padding(horizontal = 4.dp, vertical = 6.dp)
@@ -175,8 +177,15 @@ fun HexBoardCanvas(
     val boxH = 2f * drawR
     val hexWidthDp = with(density) { boxW.toDp() }
     val hexHeightDp = with(density) { boxH.toDp() }
-    // 육각형 너비에 비례하는 아이템 크기 (3개 가로폭이 육각형 안쪽에 쏙 들어가 옆·아래 별을 침범하지 않음)
-    val itemIconSize = with(density) { (boxW * 0.255f).toDp() }.coerceIn(8.5.dp, if (isLandscape) 9.5.dp else 10.5.dp)
+    // 육각형 너비에 비례하는 아이템/텍스트 크기 (가로 배치툴에서도 세로 모드 이상으로 또렷하게 유지)
+    val itemIconSize = with(density) { (boxW * 0.258f).toDp() }.coerceIn(9.dp, 11.5.dp)
+    val nameFontSize = when {
+      hexWidthDp >= 40.dp -> 8.sp
+      hexWidthDp >= 35.dp -> 7.5.sp
+      else -> 7.sp
+    }
+    val lockBadgeSize = if (hexWidthDp >= 40.dp) 13.dp else 12.dp
+    val lockIconSize = if (hexWidthDp >= 40.dp) 8.dp else 7.5.dp
 
     // 혹시 원격 메타 JSON에 동일 좌표 중복 기물이 들어와도 겹쳐 가려지지 않도록 빈 인접 칸으로 안전 보정
     val placedUnits = remember(units) {
@@ -256,8 +265,8 @@ fun HexBoardCanvas(
             text = champ.name,
             style = TextStyle(
               color = Color.White,
-              fontSize = if (isLandscape) 7.sp else 7.5.sp,
-              lineHeight = 8.5.sp,
+              fontSize = nameFontSize,
+              lineHeight = 9.sp,
               fontWeight = FontWeight.Bold,
               textAlign = TextAlign.Center,
               shadow = NameShadow
@@ -315,7 +324,7 @@ fun HexBoardCanvas(
           modifier = Modifier
             .align(Alignment.TopStart)
             .offset(x = 0.dp, y = 7.dp)
-            .size(12.dp)
+            .size(lockBadgeSize)
             .clip(CircleShape)
             .background(Color(0xDD0E1118))
             .border(1.dp, Color.White.copy(alpha = 0.85f), CircleShape),
@@ -325,7 +334,7 @@ fun HexBoardCanvas(
             imageVector = Icons.Default.Lock,
             contentDescription = "해금 필요",
             tint = Color.White,
-            modifier = Modifier.size(7.5.dp)
+            modifier = Modifier.size(lockIconSize)
           )
         }
       }
@@ -357,8 +366,12 @@ fun HexBoardCanvas(
           text = starText,
           style = TextStyle(
             color = starColor,
-            fontSize = if (unit.targetStars >= 3) 8.sp else 7.5.sp,
-            lineHeight = 8.5.sp,
+            fontSize = if (hexWidthDp >= 40.dp) {
+              if (unit.targetStars >= 3) 8.5.sp else 8.sp
+            } else {
+              if (unit.targetStars >= 3) 8.sp else 7.5.sp
+            },
+            lineHeight = 9.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = (-0.5).sp,
             shadow = StarShadow

@@ -574,25 +574,15 @@ fun OverlayPanelContent(
   val config = LocalConfiguration.current
   val screenH = config.screenHeightDp
   val screenW = config.screenWidthDp
-  val isLandscape = screenW > screenH
+  val isLandscape = OverlayLayoutPolicy.isLandscape(screenW, screenH)
 
   val panelAlpha = if (embeddedMode) 1f else settings.opacity
   val isCompactSlim = !embeddedMode && selectedTab == 0 && activeDeck != null && !isBuilderExpanded
-  val listHeightDp = if (isLandscape) {
-    (screenH * 0.72f).toInt().coerceIn(220, 310)
-  } else {
-    minOf(385, (screenH * 0.48f).toInt().coerceAtLeast(280))
-  }
-  val detailHeightDp = if (isLandscape) {
-    (screenH * 0.88f).toInt().coerceIn(300, 360)
-  } else {
-    minOf(settings.panelSize.heightDp, (screenH * 0.62f).toInt().coerceAtLeast(360))
-  }
-  val toolHeightDp = if (isLandscape) {
-    (screenH * 0.76f).toInt().coerceIn(240, 320)
-  } else {
-    minOf(440, (screenH * 0.54f).toInt().coerceAtLeast(320))
-  }
+  val isLandscapeBuilder = isLandscape && !embeddedMode && selectedTab == 0 && activeDeck != null && isBuilderExpanded
+  val listHeightDp = OverlayLayoutPolicy.listHeightDp(screenW, screenH)
+  val detailHeightDp = OverlayLayoutPolicy.detailHeightDp(screenW, screenH, settings.panelSize)
+  val toolHeightDp = OverlayLayoutPolicy.toolHeightDp(screenW, screenH)
+  val hexBoardHeightDp = OverlayLayoutPolicy.hexBoardHeightDp(screenW, screenH, detailHeightDp)
 
   val panelHeightModifier = when {
     embeddedMode -> Modifier.fillMaxWidth().height(560.dp)
@@ -613,7 +603,11 @@ fun OverlayPanelContent(
       modifier = panelHeightModifier
         .padding(
           start = if (embeddedMode) 0.dp else 10.dp,
-          top = if (embeddedMode) 0.dp else 14.dp,
+          top = when {
+            embeddedMode -> 0.dp
+            isLandscapeBuilder -> 6.dp
+            else -> 14.dp
+          },
           end = if (embeddedMode) 0.dp else 2.dp
         )
         .clip(RoundedCornerShape(12.dp))
@@ -639,10 +633,14 @@ fun OverlayPanelContent(
                 } else mod
               }
               .padding(
-                start = if (embeddedMode) 10.dp else 44.dp,
+                start = when {
+                  embeddedMode -> 10.dp
+                  isLandscapeBuilder -> 34.dp
+                  else -> 44.dp
+                },
                 end = 8.dp,
-                top = 5.dp,
-                bottom = 5.dp
+                top = if (isLandscapeBuilder) 4.dp else 5.dp,
+                bottom = if (isLandscapeBuilder) 4.dp else 5.dp
               ),
             verticalAlignment = Alignment.CenterVertically
           ) {
@@ -682,54 +680,141 @@ fun OverlayPanelContent(
 
               activeDeck != null -> {
                 val context = LocalContext.current
-                Row(
-                  modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { com.tftoverlay.app.overlay.OverlayStateStore.setExpandedDeckId(null) }
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                  verticalAlignment = Alignment.CenterVertically
-                ) {
-                  Text(
-                    text = "목록 보기",
-                    color = Color(0xFFD1D5DB),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                  )
-                  Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = "목록으로",
-                    tint = Color(0xFF9CA3AF),
-                    modifier = Modifier.size(15.dp)
-                  )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                // 팀 코드 복사 버튼 (영상 우측 상단 동일 스타일)
-                Row(
-                  modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF252933))
-                    .border(0.8.dp, Color(0xFF393F4E), RoundedCornerShape(6.dp))
-                    .clickable {
-                      val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                      cm.setPrimaryClip(ClipData.newPlainText("TFT Team Code", activeDeck.teamCode))
-                      Toast.makeText(context, "팀 코드가 복사되었습니다", Toast.LENGTH_SHORT).show()
-                    }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                  verticalAlignment = Alignment.CenterVertically
-                ) {
-                  Icon(
-                    imageVector = Icons.Default.ContentCopy,
-                    contentDescription = "팀 코드 복사",
-                    tint = Color(0xFFD1D5DB),
-                    modifier = Modifier.size(12.dp)
-                  )
+                if (isLandscapeBuilder) {
+                  // 가로 배치툴 전용 통합 1줄 헤더: 상단 공간을 절약해 4x7 배치도 전체가 스크롤 없이 한눈에 들어오게 함
+                  Row(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(5.dp))
+                      .clickable { com.tftoverlay.app.overlay.OverlayStateStore.setExpandedDeckId(null) }
+                      .padding(horizontal = 3.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
+                    Text(
+                      text = "목록",
+                      color = Color(0xFFD1D5DB),
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.SemiBold
+                    )
+                    Icon(
+                      imageVector = Icons.Default.ChevronRight,
+                      contentDescription = "목록으로",
+                      tint = Color(0xFF9CA3AF),
+                      modifier = Modifier.size(14.dp)
+                    )
+                  }
+                  Spacer(modifier = Modifier.width(3.dp))
+                  CompactTierDot(activeDeck.tier)
                   Spacer(modifier = Modifier.width(4.dp))
                   Text(
-                    text = "팀 코드 복사",
-                    color = Color(0xFFE5E7EB),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold
+                    text = activeDeck.name,
+                    color = Color.White,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                   )
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Row(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(5.dp))
+                      .background(Color(0xFF252933))
+                      .border(0.8.dp, Color(0xFF393F4E), RoundedCornerShape(5.dp))
+                      .clickable {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("TFT Team Code", activeDeck.teamCode))
+                        Toast.makeText(context, "팀 코드가 복사되었습니다", Toast.LENGTH_SHORT).show()
+                      }
+                      .padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
+                    Icon(
+                      imageVector = Icons.Default.ContentCopy,
+                      contentDescription = "팀 코드 복사",
+                      tint = Color(0xFFD1D5DB),
+                      modifier = Modifier.size(11.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                      text = "코드",
+                      color = Color(0xFFE5E7EB),
+                      fontSize = 9.5.sp,
+                      fontWeight = FontWeight.SemiBold
+                    )
+                  }
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Row(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(5.dp))
+                      .background(LolchessSurface)
+                      .border(0.8.dp, LolchessHexGold.copy(alpha = 0.65f), RoundedCornerShape(5.dp))
+                      .clickable { com.tftoverlay.app.overlay.OverlayStateStore.toggleBuilderExpanded() }
+                      .padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
+                    Text(
+                      text = "배치툴",
+                      color = LolchessHexGold,
+                      fontSize = 9.5.sp,
+                      fontWeight = FontWeight.Bold
+                    )
+                    Icon(
+                      imageVector = Icons.Default.KeyboardArrowUp,
+                      contentDescription = "배치툴 접기",
+                      tint = LolchessHexGold,
+                      modifier = Modifier.size(13.dp)
+                    )
+                  }
+                } else {
+                  Row(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(6.dp))
+                      .clickable { com.tftoverlay.app.overlay.OverlayStateStore.setExpandedDeckId(null) }
+                      .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
+                    Text(
+                      text = "목록 보기",
+                      color = Color(0xFFD1D5DB),
+                      fontSize = 12.sp,
+                      fontWeight = FontWeight.SemiBold
+                    )
+                    Icon(
+                      imageVector = Icons.Default.ChevronRight,
+                      contentDescription = "목록으로",
+                      tint = Color(0xFF9CA3AF),
+                      modifier = Modifier.size(15.dp)
+                    )
+                  }
+                  Spacer(modifier = Modifier.weight(1f))
+                  // 팀 코드 복사 버튼 (영상 우측 상단 동일 스타일)
+                  Row(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(6.dp))
+                      .background(Color(0xFF252933))
+                      .border(0.8.dp, Color(0xFF393F4E), RoundedCornerShape(6.dp))
+                      .clickable {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("TFT Team Code", activeDeck.teamCode))
+                        Toast.makeText(context, "팀 코드가 복사되었습니다", Toast.LENGTH_SHORT).show()
+                      }
+                      .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
+                    Icon(
+                      imageVector = Icons.Default.ContentCopy,
+                      contentDescription = "팀 코드 복사",
+                      tint = Color(0xFFD1D5DB),
+                      modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                      text = "팀 코드 복사",
+                      color = Color(0xFFE5E7EB),
+                      fontSize = 10.sp,
+                      fontWeight = FontWeight.SemiBold
+                    )
+                  }
                 }
               }
 
@@ -826,7 +911,9 @@ fun OverlayPanelContent(
                       isBuilderExpanded = isBuilderExpanded,
                       onToggleBuilder = { com.tftoverlay.app.overlay.OverlayStateStore.toggleBuilderExpanded() },
                       onChampionClick = { inspectedChampion = it },
-                      fillRemaining = true
+                      fillRemaining = true,
+                      isLandscapeBuilder = isLandscapeBuilder,
+                      hexBoardHeightDp = hexBoardHeightDp
                     )
                   }
                 } else {
@@ -835,7 +922,9 @@ fun OverlayPanelContent(
                     isBuilderExpanded = false,
                     onToggleBuilder = { com.tftoverlay.app.overlay.OverlayStateStore.toggleBuilderExpanded() },
                     onChampionClick = { inspectedChampion = it },
-                    fillRemaining = false
+                    fillRemaining = false,
+                    isLandscapeBuilder = false,
+                    hexBoardHeightDp = hexBoardHeightDp
                   )
                 }
               } else {
@@ -888,8 +977,8 @@ fun OverlayPanelContent(
         LolchessHexGold
       }
       HexagonFrameBox(
-        widthDp = 44,
-        heightDp = 48,
+        widthDp = if (isLandscapeBuilder) 38 else 44,
+        heightDp = if (isLandscapeBuilder) 42 else 48,
         backgroundColor = Color(0xFF171A22),
         borderColor = closeBorderCol,
         modifier = Modifier
@@ -903,7 +992,7 @@ fun OverlayPanelContent(
           imageVector = Icons.Default.Close,
           contentDescription = "오버레이 접기",
           tint = Color.White,
-          modifier = Modifier.size(20.dp)
+          modifier = Modifier.size(if (isLandscapeBuilder) 18.dp else 20.dp)
         )
       }
     }
@@ -1270,7 +1359,9 @@ private fun DedicatedDeckDetailView(
   isBuilderExpanded: Boolean,
   onToggleBuilder: () -> Unit,
   onChampionClick: (ChampionInfo) -> Unit,
-  fillRemaining: Boolean
+  fillRemaining: Boolean,
+  isLandscapeBuilder: Boolean = false,
+  hexBoardHeightDp: Int = 206
 ) {
   val deckVersion by com.tftoverlay.app.overlay.OverlayStateStore.deckDataVersion.collectAsState()
   val availableLevels = remember(deck.id, deckVersion) { deck.levelLineups.keys.sorted() }
@@ -1278,6 +1369,7 @@ private fun DedicatedDeckDetailView(
   val selectedLevel = levelMap[deck.id] ?: (availableLevels.firstOrNull() ?: 5)
   val levelUnits = deck.levelLineups[selectedLevel] ?: deck.finalUnits
   val unlockableChamps = remember(deck.id, deckVersion) { TftRepository.unlockableChampionsInDeck(deck) }
+  val orderedDetailUnits = remember(deck.id, deck.finalUnits) { deck.finalUnits.sortedByCost() }
 
   // 현재 선택된 레벨(Lv.5~10)의 보드 기물들로부터 활성 시너지 자동 집계
   val activeTraits = remember(deck.id, selectedLevel, deckVersion) {
@@ -1294,101 +1386,105 @@ private fun DedicatedDeckDetailView(
   }
 
   Column(modifier = if (fillRemaining) Modifier.fillMaxSize() else Modifier.fillMaxWidth().wrapContentHeight()) {
-    // 상단 고정 블록 (배치툴이 열려 있으면 얇게 압축해서 4열 육각 배치도 전체가 한눈에 보이게!)
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .background(LolchessPanelBg)
-        .padding(horizontal = 8.dp, vertical = if (isBuilderExpanded) 3.dp else 6.dp)
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+    // 가로 배치툴 펼침 시에는 상단 통합 헤더에 덱명/배치툴 접기 버튼을 합쳐 4x7 배치도 전체를 한눈에 표시
+    if (!isLandscapeBuilder) {
+      // 상단 고정 블록 (배치툴이 열려 있으면 얇게 압축해서 4열 육각 배치도 전체가 한눈에 보이게!)
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .background(LolchessPanelBg)
+          .padding(horizontal = 8.dp, vertical = if (isBuilderExpanded) 3.dp else 6.dp)
       ) {
-        CompactTierDot(deck.tier)
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(
-          text = deck.name,
-          color = Color.White,
-          fontSize = if (isBuilderExpanded) 11.5.sp else 12.5.sp,
-          fontWeight = FontWeight.Bold,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-          deck.traits.take(3).forEach { tr ->
-            Text(
-              text = tr,
-              color = Color(0xFFD1D5DB),
-              fontSize = 8.sp,
-              fontWeight = FontWeight.SemiBold,
-              modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color(0xFF242834))
-                .padding(horizontal = 4.dp, vertical = 1.dp)
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          CompactTierDot(deck.tier)
+          Spacer(modifier = Modifier.width(5.dp))
+          Text(
+            text = deck.name,
+            color = Color.White,
+            fontSize = if (isBuilderExpanded) 11.5.sp else 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+          )
+          Spacer(modifier = Modifier.width(4.dp))
+          Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            deck.traits.take(3).forEach { tr ->
+              Text(
+                text = tr,
+                color = Color(0xFFD1D5DB),
+                fontSize = 8.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                  .clip(RoundedCornerShape(4.dp))
+                  .background(Color(0xFF242834))
+                  .padding(horizontal = 4.dp, vertical = 1.dp)
+              )
+            }
+          }
+        }
+
+        Spacer(modifier = Modifier.height(if (isBuilderExpanded) 2.dp else 4.dp))
+
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(3.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+        ) {
+          orderedDetailUnits.forEach { (unit, champ) ->
+            ChampionPortraitStripTile(
+              unit = unit,
+              champion = champ,
+              compact = isBuilderExpanded,
+              onClick = { onChampionClick(champ) }
             )
           }
         }
       }
 
-      Spacer(modifier = Modifier.height(if (isBuilderExpanded) 2.dp else 4.dp))
-
-      val orderedDetailUnits = remember(deck.id, deck.finalUnits) { deck.finalUnits.sortedByCost() }
+      // '배치툴 ▾ / ▴' 초슬림 토글 바
+      HorizontalDivider(color = LolchessDivider, thickness = 1.dp)
       Row(
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier
           .fillMaxWidth()
-          .horizontalScroll(rememberScrollState())
+          .background(LolchessSurface)
+          .clickable { onToggleBuilder() }
+          .padding(vertical = if (isBuilderExpanded) 3.dp else 5.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
       ) {
-        orderedDetailUnits.forEach { (unit, champ) ->
-          ChampionPortraitStripTile(
-            unit = unit,
-            champion = champ,
-            compact = isBuilderExpanded,
-            onClick = { onChampionClick(champ) }
-          )
-        }
+        Text(
+          text = "배치툴",
+          color = Color(0xFFE5E7EB),
+          fontSize = 10.sp,
+          fontWeight = FontWeight.SemiBold
+        )
+        Spacer(modifier = Modifier.width(2.dp))
+        Icon(
+          imageVector = if (isBuilderExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+          contentDescription = "배치툴 열기/닫기",
+          tint = Color(0xFFD1D5DB),
+          modifier = Modifier.size(14.dp)
+        )
       }
-    }
-
-    // '배치툴 ▾ / ▴' 초슬림 토글 바
-    HorizontalDivider(color = LolchessDivider, thickness = 1.dp)
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .background(LolchessSurface)
-        .clickable { onToggleBuilder() }
-        .padding(vertical = if (isBuilderExpanded) 3.dp else 5.dp),
-      horizontalArrangement = Arrangement.Center,
-      verticalAlignment = Alignment.CenterVertically
-    ) {
-      Text(
-        text = "배치툴",
-        color = Color(0xFFE5E7EB),
-        fontSize = 10.sp,
-        fontWeight = FontWeight.SemiBold
-      )
-      Spacer(modifier = Modifier.width(2.dp))
-      Icon(
-        imageVector = if (isBuilderExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-        contentDescription = "배치툴 열기/닫기",
-        tint = Color(0xFFD1D5DB),
-        modifier = Modifier.size(14.dp)
-      )
     }
 
     // '배치툴' 펼침 시 스크롤 가능한 상세 콘텐츠 (4열 배치도 전체가 스크롤 없이 한눈에 들어오도록 슬림 배치)
     if (isBuilderExpanded) {
-      HorizontalDivider(color = LolchessDivider, thickness = 1.dp)
+      if (!isLandscapeBuilder) {
+        HorizontalDivider(color = LolchessDivider, thickness = 1.dp)
+      }
       Column(
         modifier = Modifier
           .fillMaxWidth()
           .weight(1f)
           .verticalScroll(rememberScrollState())
           .padding(horizontal = 6.dp, vertical = 3.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isLandscapeBuilder) 4.dp else 5.dp)
       ) {
         // 1. Lv.5 ~ Lv.10 초슬림 탭 바
         Row(
@@ -1424,7 +1520,8 @@ private fun DedicatedDeckDetailView(
         // 2. 4x7 육각형 배치도
         HexBoardCanvas(
           units = levelUnits,
-          onChampionClick = onChampionClick
+          onChampionClick = onChampionClick,
+          boardHeight = hexBoardHeightDp.dp
         )
 
         // 3. 현재 레벨 활성 시너지 줄 (영상 00:16~00:21 배치도 바로 아래)
@@ -1496,6 +1593,61 @@ private fun DedicatedDeckDetailView(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
           )
+        }
+
+        // 가로 배치툴 모드에서는 최종 챔피언 스트립을 스크롤 영역으로 배치해 상단 시야 방해 없이 필요 시 바로 확인 가능
+        if (isLandscapeBuilder) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(8.dp))
+              .background(Color(0xFF1B1E27))
+              .border(1.dp, LolchessDivider, RoundedCornerShape(8.dp))
+              .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Text(
+                text = "최종 조합 (1→7코스트순)",
+                color = Color(0xFFD1D5DB),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+              )
+              Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                deck.traits.take(3).forEach { tr ->
+                  Text(
+                    text = tr,
+                    color = Color(0xFFD1D5DB),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(4.dp))
+                      .background(Color(0xFF242834))
+                      .padding(horizontal = 4.dp, vertical = 1.dp)
+                  )
+                }
+              }
+            }
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(3.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+            ) {
+              orderedDetailUnits.forEach { (unit, champ) ->
+                ChampionPortraitStripTile(
+                  unit = unit,
+                  champion = champ,
+                  compact = true,
+                  onClick = { onChampionClick(champ) }
+                )
+              }
+            }
+          }
         }
 
         // 4. 증강체 + 재료 개수(자동 차감) + 2열 아이템 조합표(완성 체크)

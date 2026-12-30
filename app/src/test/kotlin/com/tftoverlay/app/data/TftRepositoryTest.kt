@@ -1,6 +1,7 @@
 package com.tftoverlay.app.data
 
 import com.tftoverlay.app.sync.MetaSyncScheduler
+import com.tftoverlay.app.ui.overlay.OverlayLayoutPolicy
 import com.tftoverlay.app.util.AppUpdateManager
 import com.tftoverlay.app.util.DeckAssistHelper
 import com.tftoverlay.app.util.KoreanSearch
@@ -240,5 +241,49 @@ class TftRepositoryTest {
     assertEquals(2, parsed.size)
     assertEquals(2, parsed.map { it.id }.distinct().size)
     assertEquals(listOf("s19-09", "s19-09_2"), parsed.map { it.id })
+  }
+
+  @Test
+  fun overlayLayoutPolicy_landscapeBuilderShowsFullHexBoardAtAGlanceAndStaysOnScreen() {
+    val landscapeScreens = listOf(800 to 360, 860 to 384, 915 to 412)
+    landscapeScreens.forEach { (w, h) ->
+      PanelSize.entries.forEach { size ->
+        val panelW = OverlayLayoutPolicy.panelWidthDp(w, h, size, isBuilderOpen = true)
+        val detailH = OverlayLayoutPolicy.detailHeightDp(w, h, size)
+        val boardH = OverlayLayoutPolicy.hexBoardHeightDp(w, h, detailH)
+
+        // 가로 배치툴 폭: 4x7 육각 배치도가 또렷하되 게임 화면의 과반을 크게 넘지 않도록 제한
+        assertTrue("Landscape builder width too narrow on ${w}x$h ($size): $panelW", panelW >= 416)
+        assertTrue("Landscape builder width too wide on ${w}x$h ($size): $panelW", panelW <= (w * 0.56f).toInt())
+
+        // 가로 배치툴 보드 높이: 세로(206dp)와 동등/이상으로 4행 챔피언 전체가 한눈에 들어와야 함
+        assertTrue("Landscape hex board too short on ${w}x$h: $boardH", boardH >= 206)
+
+        // 통합 헤더(39dp) + Lv.5~10 탭(26dp) + 육각 보드 + 활성 시너지(26dp) + 여백(14dp)이 스크롤 없이 수용
+        val visibleOverhead = 39 + 26 + 26 + 14
+        assertTrue(
+          "Full 4x7 board + Lv tabs + traits must fit without scroll on ${w}x$h: ${visibleOverhead + boardH} > $detailH",
+          visibleOverhead + boardH <= detailH
+        )
+      }
+    }
+
+    // 슬림 바가 화면 하단 근처(y=700px)에 있다가 배치툴을 펼쳤을 때 화면 밖으로 잘리지 않게 상단 보정
+    val (_, clampedY) = OverlayLayoutPolicy.clampedPanelOrigin(
+      xPx = 1800,
+      yPx = 700,
+      panelWidthPx = 1250,
+      panelHeightPx = 1080,
+      screenWidthPx = 2580,
+      screenHeightPx = 1152,
+      topMarginPx = 12,
+      bottomMarginPx = 12
+    )
+    assertTrue("Expanded panel bottom must stay inside screen height", clampedY + 1080 <= 1152 - 12)
+    assertTrue("Expanded panel top must respect top margin", clampedY >= 12)
+
+    // 세로 모드 기본값 유지 검증
+    assertEquals(206, OverlayLayoutPolicy.hexBoardHeightDp(412, 915, 530))
+    assertEquals(374, OverlayLayoutPolicy.panelWidthDp(412, 915, PanelSize.MEDIUM, isBuilderOpen = true))
   }
 }
