@@ -337,7 +337,7 @@ class OverlayService : Service() {
       )
       val finalW = minOf((finalWidthDp * density).toInt(), screenW)
       val expectedH = minOf((expectedHeightDp * density).toInt(), screenH)
-      val edgeMarginPx = if (isLandscape) (4 * density).toInt() else 0
+      val edgeMarginPx = if (isLandscape) (3 * density).toInt() else 0
       val (clampedX, clampedY) = OverlayLayoutPolicy.clampedPanelOrigin(
         xPx = panelX,
         yPx = panelY,

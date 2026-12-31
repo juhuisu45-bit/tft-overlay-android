@@ -256,13 +256,13 @@ class TftRepositoryTest {
         assertTrue("Landscape builder width too narrow on ${w}x$h ($size): $panelW", panelW >= 416)
         assertTrue("Landscape builder width too wide on ${w}x$h ($size): $panelW", panelW <= (w * 0.56f).toInt())
 
-        // 가로 배치툴 보드 높이: 세로(206dp)와 동등/이상으로 4행 챔피언 전체가 한눈에 들어와야 함
-        assertTrue("Landscape hex board too short on ${w}x$h: $boardH", boardH >= 206)
+        // 가로 배치툴 보드 높이: 상단 완성본 스트립 고정 상태에서도 4행 챔피언이 한눈에 또렷해야 함
+        assertTrue("Landscape hex board too short on ${w}x$h: $boardH", boardH >= 198)
 
-        // 통합 헤더(39dp) + Lv.5~10 탭(26dp) + 육각 보드 + 활성 시너지(26dp) + 여백(14dp)이 스크롤 없이 수용
-        val visibleOverhead = 39 + 26 + 26 + 14
+        // 상단 여백(4) + 통합 헤더(33) + 고정 완성본 스트립(53) + Lv.5~10 탭(21) + 육각 보드 + 활성 시너지(24) + 여백(10)이 스크롤 없이 수용
+        val visibleOverhead = 4 + 33 + 53 + 21 + 24 + 10
         assertTrue(
-          "Full 4x7 board + Lv tabs + traits must fit without scroll on ${w}x$h: ${visibleOverhead + boardH} > $detailH",
+          "Pinned strip + full 4x7 board + Lv tabs + traits must fit without scroll on ${w}x$h: ${visibleOverhead + boardH} > $detailH",
           visibleOverhead + boardH <= detailH
         )
       }

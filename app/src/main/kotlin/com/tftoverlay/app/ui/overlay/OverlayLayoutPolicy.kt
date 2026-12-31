@@ -50,8 +50,8 @@ object OverlayLayoutPolicy {
     panelSize: PanelSize
   ): Int {
     return if (isLandscape(screenWidthDp, screenHeightDp)) {
-      // 가로 화면에서는 세로 높이가 짧으므로 화면의 ~94%까지 활용해 4x7 배치도 전체가 스크롤 없이 한눈에 들어오도록 확보
-      (screenHeightDp * 0.94f).toInt().coerceIn(316, 396)
+      // 가로 화면에서 상단 고정 완성본 챔피언 스트립 + Lv.5~10 탭 + 4x7 배치도 + 활성 시너지가 한눈에 들어오도록 ~96% 활용
+      (screenHeightDp * 0.96f).toInt().coerceIn(320, 404)
     } else {
       minOf(panelSize.heightDp, (screenHeightDp * 0.62f).toInt().coerceAtLeast(360))
     }
@@ -84,7 +84,8 @@ object OverlayLayoutPolicy {
   /**
    * 4x7 육각형 배치도 높이(dp):
    * - 세로 모드: 기존 206dp 유지
-   * - 가로 모드: 통합 단일 헤더(~39dp) + Lv.5~10 탭(~26dp) + 활성 시너지(~26dp)를 제외하고 4x7 보드가 꽉 차도록 계산 (202~228dp)
+   * - 가로 모드: 상단 통합 헤더(33dp) + 상단 고정 완성본 챔피언 스트립(53dp) + Lv.5~10 탭(21dp) + 활성 시너지(24dp) + 여백(14dp)을
+   *   제외하고 4x7 배치도 전체가 스크롤 없이 한눈에 들어오도록 계산 (196~224dp)
    */
   fun hexBoardHeightDp(
     screenWidthDp: Int,
@@ -94,8 +95,8 @@ object OverlayLayoutPolicy {
     if (!isLandscape(screenWidthDp, screenHeightDp)) {
       return 206
     }
-    val availableForBoard = detailHeightDp - 114
-    return availableForBoard.coerceIn(202, 228)
+    val availableForBoard = detailHeightDp - 145
+    return availableForBoard.coerceIn(196, 224)
   }
 
   fun clampedPanelOrigin(
