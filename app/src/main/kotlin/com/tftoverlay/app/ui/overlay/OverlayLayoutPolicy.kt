@@ -114,4 +114,34 @@ object OverlayLayoutPolicy {
     val maxY = (screenHeightPx - panelHeightPx - bottomMarginPx).coerceAtLeast(minY)
     return xPx.coerceIn(0, maxX) to yPx.coerceIn(minY, maxY)
   }
+
+  /**
+   * 덱 상세(배치툴)에서 '목록 보기'로 복귀했을 때 복원할 LazyColumn 스크롤 위치(index, offset)를 계산합니다.
+   * - 보고 있던 조합이 직전 스크롤 화면 구간 안에 있으면 원래 오프셋까지 그대로 유지합니다.
+   * - 화면 회전·하단 잘림·목록 순서 변경 등으로 직전 구간 밖에 있으면 보고 있던 조합이 보이도록 위치를 보정합니다.
+   */
+  fun resolveDeckListScrollTarget(
+    deckIds: List<String>,
+    savedIndex: Int,
+    savedOffset: Int,
+    lastViewedDeckId: String?,
+    estimatedVisibleRows: Int = 3
+  ): Pair<Int, Int> {
+    if (deckIds.isEmpty()) return 0 to 0
+    val maxIdx = deckIds.lastIndex
+    val clampedIndex = savedIndex.coerceIn(0, maxIdx)
+    val clampedOffset = savedOffset.coerceAtLeast(0)
+    if (lastViewedDeckId.isNullOrBlank()) return clampedIndex to clampedOffset
+
+    val targetIdx = deckIds.indexOf(lastViewedDeckId)
+    if (targetIdx < 0) return clampedIndex to clampedOffset
+
+    val visibleSpan = estimatedVisibleRows.coerceAtLeast(1)
+    val inSavedViewport = targetIdx in clampedIndex until (clampedIndex + visibleSpan)
+    return if (inSavedViewport) {
+      clampedIndex to clampedOffset
+    } else {
+      targetIdx to 0
+    }
+  }
 }

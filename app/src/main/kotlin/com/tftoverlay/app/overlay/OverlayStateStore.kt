@@ -4,6 +4,7 @@ import android.content.Context
 import com.tftoverlay.app.data.AutoSyncConfig
 import com.tftoverlay.app.data.BubbleShape
 import com.tftoverlay.app.data.CDragonSyncInfo
+import com.tftoverlay.app.data.DeckTier
 import com.tftoverlay.app.data.LocalPrefsStore
 import com.tftoverlay.app.data.OverlaySettings
 import com.tftoverlay.app.data.PanelSize
@@ -59,6 +60,24 @@ object OverlayStateStore {
   private val _expandedDeckId = MutableStateFlow<String?>(null)
   val expandedDeckId: StateFlow<String?> = _expandedDeckId.asStateFlow()
 
+  private val _lastViewedDeckId = MutableStateFlow<String?>(null)
+  val lastViewedDeckId: StateFlow<String?> = _lastViewedDeckId.asStateFlow()
+
+  private val _deckListScrollIndex = MutableStateFlow(0)
+  val deckListScrollIndex: StateFlow<Int> = _deckListScrollIndex.asStateFlow()
+
+  private val _deckListScrollOffset = MutableStateFlow(0)
+  val deckListScrollOffset: StateFlow<Int> = _deckListScrollOffset.asStateFlow()
+
+  private val _deckListQuery = MutableStateFlow("")
+  val deckListQuery: StateFlow<String> = _deckListQuery.asStateFlow()
+
+  private val _deckListSelectedTier = MutableStateFlow<DeckTier?>(null)
+  val deckListSelectedTier: StateFlow<DeckTier?> = _deckListSelectedTier.asStateFlow()
+
+  @Volatile
+  private var pendingEnsureLastViewedDeckVisible: Boolean = false
+
   private val _isBuilderExpanded = MutableStateFlow(true)
   val isBuilderExpanded: StateFlow<Boolean> = _isBuilderExpanded.asStateFlow()
 
@@ -107,7 +126,32 @@ object OverlayStateStore {
   }
 
   fun setExpandedDeckId(deckId: String?) {
+    if (deckId != null) {
+      _lastViewedDeckId.value = deckId
+      pendingEnsureLastViewedDeckVisible = false
+    } else if (_expandedDeckId.value != null) {
+      pendingEnsureLastViewedDeckVisible = true
+    }
     _expandedDeckId.value = deckId
+  }
+
+  fun consumeEnsureLastViewedDeckVisible(): Boolean {
+    val flag = pendingEnsureLastViewedDeckVisible
+    pendingEnsureLastViewedDeckVisible = false
+    return flag
+  }
+
+  fun saveDeckListScroll(index: Int, offset: Int) {
+    _deckListScrollIndex.value = index.coerceAtLeast(0)
+    _deckListScrollOffset.value = offset.coerceAtLeast(0)
+  }
+
+  fun setDeckListQuery(query: String) {
+    _deckListQuery.value = query
+  }
+
+  fun setDeckListSelectedTier(tier: DeckTier?) {
+    _deckListSelectedTier.value = tier
   }
 
   fun setBuilderExpanded(expanded: Boolean) {

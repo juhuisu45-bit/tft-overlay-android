@@ -1,5 +1,6 @@
 package com.tftoverlay.app.data
 
+import com.tftoverlay.app.overlay.OverlayStateStore
 import com.tftoverlay.app.sync.MetaSyncScheduler
 import com.tftoverlay.app.ui.overlay.OverlayLayoutPolicy
 import com.tftoverlay.app.util.AppUpdateManager
@@ -285,5 +286,81 @@ class TftRepositoryTest {
     // 세로 모드 기본값 유지 검증
     assertEquals(206, OverlayLayoutPolicy.hexBoardHeightDp(412, 915, 530))
     assertEquals(374, OverlayLayoutPolicy.panelWidthDp(412, 915, PanelSize.MEDIUM, isBuilderOpen = true))
+  }
+
+  @Test
+  fun deckListScrollRestoration_keepsExactScrollOrScrollsToLastViewedDeck() {
+    val deckIds = (1..42).map { "s19-%02d".format(it) }
+
+    // 1. 보고 있던 덱이 직전 스크롤 화면(12..14) 안에 있으면 원래 index/offset 그대로 유지
+    assertEquals(
+      12 to 84,
+      OverlayLayoutPolicy.resolveDeckListScrollTarget(
+        deckIds = deckIds,
+        savedIndex = 12,
+        savedOffset = 84,
+        lastViewedDeckId = "s19-14",
+        estimatedVisibleRows = 3
+      )
+    )
+
+    // 2. 화면 회전·하단 잘림·순서 변경 등으로 보고 있던 덱이 저장된 구간 밖에 있으면 해당 덱 위치로 바로 이동
+    assertEquals(
+      19 to 0,
+      OverlayLayoutPolicy.resolveDeckListScrollTarget(
+        deckIds = deckIds,
+        savedIndex = 0,
+        savedOffset = 0,
+        lastViewedDeckId = "s19-20",
+        estimatedVisibleRows = 3
+      )
+    )
+    assertEquals(
+      15 to 0,
+      OverlayLayoutPolicy.resolveDeckListScrollTarget(
+        deckIds = deckIds,
+        savedIndex = 12,
+        savedOffset = 60,
+        lastViewedDeckId = "s19-16",
+        estimatedVisibleRows = 2
+      )
+    )
+
+    // 3. lastViewedDeckId가 없거나 필터 결과에 없으면 저장된 스크롤 위치를 유효 범위로 보정해 유지
+    assertEquals(
+      8 to 40,
+      OverlayLayoutPolicy.resolveDeckListScrollTarget(
+        deckIds = deckIds,
+        savedIndex = 8,
+        savedOffset = 40,
+        lastViewedDeckId = null
+      )
+    )
+    assertEquals(
+      41 to 10,
+      OverlayLayoutPolicy.resolveDeckListScrollTarget(
+        deckIds = deckIds,
+        savedIndex = 99,
+        savedOffset = 10,
+        lastViewedDeckId = "non-existent"
+      )
+    )
+
+    // 4. OverlayStateStore가 상세 -> 목록 복귀 시에만 1회 보고 있던 덱 복원 플래그를 켜고, 스크롤 위치를 유지하는지 검증
+    try {
+      OverlayStateStore.saveDeckListScroll(14, 72)
+      OverlayStateStore.setExpandedDeckId("s19-16")
+      assertFalse(OverlayStateStore.consumeEnsureLastViewedDeckVisible())
+      OverlayStateStore.setExpandedDeckId(null)
+      assertTrue(OverlayStateStore.consumeEnsureLastViewedDeckVisible())
+      assertFalse(OverlayStateStore.consumeEnsureLastViewedDeckVisible())
+      assertEquals("s19-16", OverlayStateStore.lastViewedDeckId.value)
+      assertEquals(14, OverlayStateStore.deckListScrollIndex.value)
+      assertEquals(72, OverlayStateStore.deckListScrollOffset.value)
+    } finally {
+      OverlayStateStore.setExpandedDeckId(null)
+      OverlayStateStore.consumeEnsureLastViewedDeckVisible()
+      OverlayStateStore.saveDeckListScroll(0, 0)
+    }
   }
 }

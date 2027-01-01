@@ -70,10 +70,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -112,6 +114,7 @@ import com.tftoverlay.app.util.DeckAssistHelper
 import com.tftoverlay.app.util.DeckItemMatchResult
 import com.tftoverlay.app.util.KoreanSearch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.tftoverlay.app.ui.theme.Cost1Color
 import com.tftoverlay.app.ui.theme.Cost2Color
 import com.tftoverlay.app.ui.theme.Cost3Color
@@ -934,6 +937,7 @@ fun OverlayPanelContent(
                     showSearchBar = showSearchBar,
                     showItemMatcher = showItemMatcher,
                     heldComponents = heldComponents,
+                    isLandscape = isLandscape,
                     onSelectDeck = { deck ->
                       com.tftoverlay.app.overlay.OverlayStateStore.setExpandedDeckId(deck.id)
                       com.tftoverlay.app.overlay.OverlayStateStore.setBuilderExpanded(false)
@@ -1034,11 +1038,13 @@ private fun CompactDeckListView(
   showSearchBar: Boolean,
   showItemMatcher: Boolean,
   heldComponents: Map<String, Int>,
+  isLandscape: Boolean,
   onSelectDeck: (TftDeck) -> Unit,
   onChampionClick: (ChampionInfo) -> Unit
 ) {
-  var query by remember { mutableStateOf("") }
-  var selectedTier by remember { mutableStateOf<DeckTier?>(null) }
+  val query by com.tftoverlay.app.overlay.OverlayStateStore.deckListQuery.collectAsState()
+  val selectedTier by com.tftoverlay.app.overlay.OverlayStateStore.deckListSelectedTier.collectAsState()
+  val lastViewedDeckId by com.tftoverlay.app.overlay.OverlayStateStore.lastViewedDeckId.collectAsState()
   val deckVersion by com.tftoverlay.app.overlay.OverlayStateStore.deckDataVersion.collectAsState()
   val hasHeldItems = heldComponents.values.sum() > 0
 
@@ -1065,6 +1071,39 @@ private fun CompactDeckListView(
       )
     } else {
       base.sortedByDescending { it.deck.id == pinnedDeckId }
+    }
+  }
+
+  // 목록 재진입 시 직전 스크롤 위치 또는 보고 있던 조합 위치로 즉시 복원 (맨 위로 초기화 방지)
+  val initialScroll = remember {
+    val ensureLastViewed = com.tftoverlay.app.overlay.OverlayStateStore.consumeEnsureLastViewedDeckVisible()
+    OverlayLayoutPolicy.resolveDeckListScrollTarget(
+      deckIds = rankedDecks.map { it.deck.id },
+      savedIndex = com.tftoverlay.app.overlay.OverlayStateStore.deckListScrollIndex.value,
+      savedOffset = com.tftoverlay.app.overlay.OverlayStateStore.deckListScrollOffset.value,
+      lastViewedDeckId = if (ensureLastViewed) com.tftoverlay.app.overlay.OverlayStateStore.lastViewedDeckId.value else null,
+      estimatedVisibleRows = if (isLandscape) 2 else 3
+    )
+  }
+  val listState = rememberLazyListState(
+    initialFirstVisibleItemIndex = initialScroll.first,
+    initialFirstVisibleItemScrollOffset = initialScroll.second
+  )
+
+  LaunchedEffect(listState) {
+    snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+      .distinctUntilChanged()
+      .collect { (index, offset) ->
+        com.tftoverlay.app.overlay.OverlayStateStore.saveDeckListScroll(index, offset)
+      }
+  }
+
+  var previousFilter by remember { mutableStateOf(query to selectedTier) }
+  LaunchedEffect(query, selectedTier) {
+    if (previousFilter != (query to selectedTier)) {
+      previousFilter = query to selectedTier
+      listState.scrollToItem(0, 0)
+      com.tftoverlay.app.overlay.OverlayStateStore.saveDeckListScroll(0, 0)
     }
   }
 
@@ -1188,7 +1227,7 @@ private fun CompactDeckListView(
             }
             BasicTextField(
               value = query,
-              onValueChange = { query = it },
+              onValueChange = { com.tftoverlay.app.overlay.OverlayStateStore.setDeckListQuery(it) },
               singleLine = true,
               cursorBrush = SolidColor(LolchessHexGold),
               textStyle = TextStyle(color = Color.White, fontSize = 11.sp),
@@ -1202,7 +1241,7 @@ private fun CompactDeckListView(
             modifier = Modifier
               .clip(RoundedCornerShape(5.dp))
               .background(if (active) LolchessHexGold else Color(0xFF252933))
-              .clickable { selectedTier = tier }
+              .clickable { com.tftoverlay.app.overlay.OverlayStateStore.setDeckListSelectedTier(tier) }
               .padding(horizontal = 6.dp, vertical = 6.dp)
           ) {
             Text(
@@ -1218,6 +1257,7 @@ private fun CompactDeckListView(
     }
 
     LazyColumn(
+      state = listState,
       modifier = Modifier.fillMaxSize(),
       contentPadding = PaddingValues(bottom = 8.dp)
     ) {
@@ -1229,7 +1269,14 @@ private fun CompactDeckListView(
         CompactDeckRow(
           deck = match.deck,
           itemMatch = if (hasHeldItems) match else null,
-          onClick = { onSelectDeck(match.deck) },
+          isLastViewed = match.deck.id == lastViewedDeckId,
+          onClick = {
+            com.tftoverlay.app.overlay.OverlayStateStore.saveDeckListScroll(
+              listState.firstVisibleItemIndex,
+              listState.firstVisibleItemScrollOffset
+            )
+            onSelectDeck(match.deck)
+          },
           onChampionClick = onChampionClick
         )
         HorizontalDivider(color = LolchessDivider.copy(alpha = 0.8f), thickness = 1.dp)
@@ -1242,12 +1289,23 @@ private fun CompactDeckListView(
 private fun CompactDeckRow(
   deck: TftDeck,
   itemMatch: DeckItemMatchResult? = null,
+  isLastViewed: Boolean = false,
   onClick: () -> Unit,
   onChampionClick: (ChampionInfo) -> Unit
 ) {
   Column(
     modifier = Modifier
       .fillMaxWidth()
+      .background(if (isLastViewed) Color(0xFF1F2433) else Color.Transparent)
+      .drawBehind {
+        if (isLastViewed) {
+          drawRect(
+            color = LolchessHexGold,
+            topLeft = androidx.compose.ui.geometry.Offset.Zero,
+            size = androidx.compose.ui.geometry.Size(2.5.dp.toPx(), size.height)
+          )
+        }
+      }
       .clickable { onClick() }
       .padding(horizontal = 8.dp, vertical = 7.dp)
   ) {
